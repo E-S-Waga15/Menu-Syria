@@ -60,6 +60,15 @@ export function RestaurantDashboardShell({
     enabled: hydrated && !!session,
   });
   const previewHref = restaurant ? `/${restaurant.slug}/menu` : undefined;
+  // Same gate `PlanFeatureGate` applies on the pages themselves — Kitchen
+  // and Tables ride on the same `orderChannels` flag as Orders, so on a
+  // plan without it a restaurant would see three locked nav items that all
+  // say the same thing. Collapsing to just "Orders" (still clickable —
+  // PlanFeatureGate explains the upgrade there) keeps the sidebar honest
+  // about what this plan actually includes. Defaults to unlocked while
+  // `restaurant` is still loading, same as PlanFeatureGate, so the nav
+  // doesn't flash Kitchen/Tables then hide them.
+  const ordersUnlocked = restaurant?.orderChannels?.includes("platform") ?? true;
 
   const navItems: DashboardNavItem[] = [
     {
@@ -84,8 +93,9 @@ export function RestaurantDashboardShell({
     // Kitchen/tables are restaurant-only concepts (food prep, a dine-in
     // floor) — a store has neither, so both nav items are left out entirely
     // rather than shown locked (not a plan upsell, just not applicable to
-    // this business type).
-    ...(isStore
+    // this business type). For a restaurant without the orders plan, they're
+    // left out too — see `ordersUnlocked` above.
+    ...(isStore || !ordersUnlocked
       ? []
       : [
           { href: `${base}/kitchen`, label: t.dashboard.kitchenScreen, icon: ChefHat },
