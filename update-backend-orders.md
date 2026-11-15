@@ -214,7 +214,9 @@ Read back the same four fields on `GET /me/tables`. No auto-release job needed f
 
 ## 🆕 New ask: order history, manual dashboard orders, and an opt-in invoicing switch
 
-**Status (2026-11-14): frontend built against mock data, ready to switch the moment each piece below ships.** Per a follow-up round of feedback after live-testing Phase 2: the dashboard had no way to see a past order once it left the live board, no way for the owner/cashier to type in a phone or walk-in order themselves, and invoicing had no on/off switch — it was always a manual "pick a delivered order" step. All three are addressed below. (Unrelated to the report's own "Phase 3/4" sections further down this doc, which are about the original invoicing/debt proposal — already superseded, see the 2026-11-09 update note at the top.)
+**Status (2026-11-14): §1/§2/§3 confirmed live and tested — `invoicingEnabled`, server-side auto-invoicing for public cart orders, and `POST /me/orders`.** Per a follow-up round of feedback after live-testing Phase 2: the dashboard had no way to see a past order once it left the live board, no way for the owner/cashier to type in a phone or walk-in order themselves, and invoicing had no on/off switch — it was always a manual "pick a delivered order" step. (Unrelated to the report's own "Phase 3/4" sections further down this doc, which are about the original invoicing/debt proposal — already superseded, see the 2026-11-09 update note at the top.)
+
+**Update (2026-11-14, later same day):** the dashboard's order-entry grew from a dialog into a full cashier/POS page — see §3's new asks (option picks + a cashier price override on `POST /me/orders`) and §4 (a notification-text check). Governorate/region filters across the admin console and public directory now use a readable slug in the URL instead of the raw id — purely a frontend-side change (derived from the existing bilingual name, matched back to the real id before any API call), no backend work needed.
 
 ### 1. An owner-level invoicing switch — new field on the business profile
 
@@ -233,30 +235,27 @@ Read back the same four fields on `GET /me/tables`. No auto-release job needed f
 
 ### 3. An authenticated order-creation endpoint for the dashboard's own "new order" entry
 
-**Why:** every real order today comes from the public guest cart. The dashboard now has its own "+ طلب جديد" dialog (pick items from the real menu, optional customer name/phone, dine-in/pickup/delivery) for a phone-in or walk-in sale the owner/cashier types in themselves — this needs an authenticated equivalent of the public order-placement endpoint, since the public one is tied to a guest + a slug, not a signed-in owner. The moment this call succeeds, the frontend auto-issues the invoice (if `invoicingEnabled`, §1) and opens the print view right away — the cashier is standing at the counter with the customer, so the printed slip (receipt or invoice) needs to come out immediately, not after a page reload.
+**Status: live (confirmed) —** `POST /me/orders` is deployed, tested against it directly (a real dine-in order on a real table, correct total). Using `orderType: "internal_dashboard"` on the order row instead of a separate `source` field, as you shipped it — the frontend reads that fine, no `Order.source` needed after all.
 
-```jsonc
-// POST /me/orders — authenticated as the business owner/staff
-{
-  "customerName": "...",           // optional
-  "customerPhone": "...",          // optional
-  "fulfillmentMode": "dineIn",     // "dineIn" | "pickup" | "delivery"
-  "tableNumber": 4,                 // only meaningful for dineIn
-  "deliveryAddress": "...",        // only meaningful for delivery
-  "deliveryFee": 8000,              // only meaningful for delivery
-  "notes": "...",
-  "items": [ { "itemId": "...", "quantity": 2 } ]
-}
-// Response: the created order, same shape as GET /orders/:id — prices/totals
-// resolved from the real menu server-side, never trusted from this body,
-// same rule the public endpoint already follows.
-```
+**New, now that the dashboard order-entry grew into a full cashier/POS page (`/dashboard/orders/new`, picks straight from the product grid, running ticket on the side):**
 
-Please also tag these two creation paths distinctly if that's cheap (`source: "platform" | "dashboard"` on the order row) — the frontend has a field ready for it (`Order.source`) but works fine without it too.
+- **Option picks on a line.** The cashier's page supports items with option groups (size/add-ons), same selection rules the public cart already uses. Please accept the same `options` array `POST /public/businesses/:slug/orders` already does:
+  ```jsonc
+  { "itemId": "...", "quantity": 1, "options": [ { "id": "large", "priceDelta": 5000 } ] }
+  ```
+- **A cashier price override.** The one thing only this authenticated path needs that the public cart never sends: the cashier can type a different price than the catalog/options math would produce (a manual discount, a price that doesn't match the menu). An optional `unitPrice` per line, which **replaces** the catalog-computed price for that line when present:
+  ```jsonc
+  { "itemId": "...", "quantity": 1, "unitPrice": 15000 }
+  ```
+  Please only accept this field from `POST /me/orders` (the business's own authenticated token) — never from the public guest endpoint, which should keep trusting only the catalog/options as it already does.
 
-### 4. `GET /me/orders` at scale (not urgent yet)
+### 4. Order-status notification text must already be Arabic, never the raw enum
 
-The new history tab filters/searches the same already-fetched `GET /me/orders` response entirely client-side — fine at today's per-business order volume. Flagging now so it's not a surprise later: once a business accumulates enough orders for that to matter, this list will need real pagination and a date-range filter, same `{ items, meta }` contract as every other list in §1.
+**Why:** every status shown in the dashboard (order board, history, subscription requests) keeps the English value internally (`delivered`, `pending`...) but always renders a translated Arabic label — this is working correctly on the frontend. Please double-check the same holds for `order_status_changed` notification `message` text: if it's built by interpolating the raw status word into a sentence server-side (e.g. "...إلى delivered"), that would be the one place a raw English value still reaches the user. The existing `new_order`/`order_status_changed` contract already promises a ready-made Arabic `message` (see §2 above) — just confirming it holds for every status value, not only the common ones that might have been tested.
+
+### 5. `GET /me/orders` at scale (not urgent yet)
+
+The history tab filters/searches the same already-fetched `GET /me/orders` response entirely client-side — fine at today's per-business order volume. Flagging now so it's not a surprise later: once a business accumulates enough orders for that to matter, this list will need real pagination and a date-range filter, same `{ items, meta }` contract as every other list in §1.
 
 ---
 

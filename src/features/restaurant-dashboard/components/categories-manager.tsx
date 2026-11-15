@@ -21,6 +21,7 @@ import { LoadingSpinner } from "@/components/shared/loading-spinner";
 import { PendingChangesBar } from "@/components/shared/pending-changes-bar";
 import { CategoryCard } from "@/features/restaurant-dashboard/components/category-card";
 import { CategoryDialog } from "@/features/restaurant-dashboard/components/category-dialog";
+import { useAuthStore } from "@/features/auth/store";
 import { useCategoryMutations } from "@/features/restaurant-dashboard/hooks/use-catalog";
 import { useBusinessId } from "@/features/restaurant-dashboard/hooks/use-my-business";
 import { getMyMenu } from "@/features/restaurant-dashboard/services";
@@ -44,6 +45,7 @@ import type { MenuCategory } from "@/lib/types";
 export function CategoriesManager() {
   const { t, lang, dir } = useI18n();
   const BackIcon = dir === "rtl" ? ArrowRight : ArrowLeft;
+  const isStore = useAuthStore((s) => s.session?.businessType === "store");
 
   const { data } = useQuery({
     queryKey: queryKeys.me.menu,
@@ -143,7 +145,7 @@ export function CategoriesManager() {
           className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
         >
           <BackIcon className="size-4" />
-          {t.dashboard.backToMenu}
+          {isStore ? t.dashboard.backToProducts : t.dashboard.backToMenu}
         </Link>
         <div className="mt-2 flex items-center justify-between gap-3">
           <div>

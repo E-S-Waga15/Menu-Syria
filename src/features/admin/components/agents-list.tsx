@@ -39,6 +39,12 @@ import {
 } from "@/features/admin/services";
 import { fmt, useI18n } from "@/i18n/client";
 import { ApiError } from "@/lib/api/client";
+import {
+  governorateIdFromSlug,
+  governorateSlugFromId,
+  regionIdFromSlug,
+  regionSlugFromId,
+} from "@/lib/location-slug";
 import { queryKeys } from "@/lib/api/query-keys";
 import { toast } from "@/lib/toast";
 import type { Agent, Governorate, Region } from "@/lib/types";
@@ -68,8 +74,17 @@ export function AdminAgentsList({
   const setView = useUiStore((s) => s.setAdminListView);
 
   const [query, setQuery] = useSearchParam("q");
-  const [governorateId, setGovernorateId] = useFilterParam("governorateId");
-  const [regionId, setRegionId] = useFilterParam("regionId");
+  // the URL carries a readable slug ("gov=rif-dimashq"), not the raw id —
+  // every call below still uses the real id, resolved against the loaded list
+  const [govSlug, setGovSlug] = useFilterParam("gov");
+  const [regionSlug, setRegionSlug] = useFilterParam("region");
+  const governorateId =
+    govSlug === ALL ? ALL : governorateIdFromSlug(govSlug, governorates) || ALL;
+  const regionId = regionSlug === ALL ? ALL : regionIdFromSlug(regionSlug, regions) || ALL;
+  const setGovernorateId = (id: string) =>
+    setGovSlug(id === ALL ? ALL : governorateSlugFromId(id, governorates, lang) || ALL);
+  const setRegionId = (id: string) =>
+    setRegionSlug(id === ALL ? ALL : regionSlugFromId(id, regions, lang) || ALL);
   const [page, setPage] = usePageParam();
 
   const base = `/${lang}/admin`;

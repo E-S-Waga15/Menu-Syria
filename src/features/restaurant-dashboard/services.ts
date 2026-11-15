@@ -635,6 +635,16 @@ export async function deleteItem(
 export interface DashboardOrderLineInput {
   itemId: string;
   quantity: number;
+  /** the option picks, same shape as the public cart sends — `single`
+   * replaces the catalog price, the rest stack on top of it. */
+  options?: { id: string; priceDelta: number }[];
+  /** a cashier-typed price override for this line (a manual discount, a
+   * price that doesn't match the catalog) — when present, replaces
+   * whatever the catalog/options math would have produced. Only this
+   * authenticated, owner-initiated creation path can do this; the public
+   * cart never sends it and the backend should reject it from anyone but
+   * the business's own token, see update-backend-orders.md. */
+  unitPrice?: number;
 }
 
 export interface CreateDashboardOrderInput {
@@ -664,11 +674,21 @@ export async function createDashboardOrder(
   if (IS_MOCK) {
     const lines = input.items.map((line) => {
       const item = menuItems.find((i) => i.id === line.itemId);
+      const singleOption = line.options?.find((o) =>
+        item?.optionGroups?.find((g) => g.selectionType === "single")?.options.some(
+          (opt) => opt.id === o.id,
+        ),
+      );
+      const basePrice = singleOption ? singleOption.priceDelta : item?.price ?? 0;
+      const additive = (line.options ?? [])
+        .filter((o) => o.id !== singleOption?.id)
+        .reduce((sum, o) => sum + o.priceDelta, 0);
       return {
         itemId: line.itemId,
         name: item?.name ?? { ar: "", en: "" },
         quantity: line.quantity,
-        price: item?.price ?? 0,
+        price: line.unitPrice ?? basePrice + additive,
+        selectedOptions: line.options ?? null,
       };
     });
     const itemsTotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);

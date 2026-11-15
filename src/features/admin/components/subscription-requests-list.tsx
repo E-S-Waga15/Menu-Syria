@@ -26,6 +26,21 @@ import { fmt, useI18n } from "@/i18n/client";
 import { ApiError } from "@/lib/api/client";
 import { toast } from "@/lib/toast";
 
+const REQUEST_STATUS_STYLE: Record<SubscriptionRequest["status"], string> = {
+    pending: "bg-zest-soft/40 text-zest-soft-foreground",
+    approved: "bg-success/10 text-success",
+    rejected: "bg-destructive/10 text-destructive",
+};
+
+const REQUEST_STATUS_LABEL: Record<
+    SubscriptionRequest["status"],
+    (t: ReturnType<typeof useI18n>["t"]) => string
+> = {
+    pending: (t) => t.admin.requestStatusPending,
+    approved: (t) => t.admin.requestStatusApproved,
+    rejected: (t) => t.admin.requestStatusRejected,
+};
+
 /**
  * Plan requests waiting on an admin's review — approving picks the exact
  * duration and activates the subscription immediately (amount owed, and any
@@ -137,7 +152,9 @@ export function SubscriptionRequestsList({
                                     <p className="mt-1 text-sm">{request.notes}</p>
                                 )}
                             </div>
-                            <Badge>{request.status}</Badge>
+                            <Badge className={REQUEST_STATUS_STYLE[request.status]}>
+                                {REQUEST_STATUS_LABEL[request.status](t)}
+                            </Badge>
                             {request.status === "pending" && (
                                 <div className="flex gap-2">
                                     <Button

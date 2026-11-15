@@ -51,6 +51,12 @@ import { daysUntil } from "@/features/notifications/services";
 import { fmt, useI18n } from "@/i18n/client";
 import { ApiError } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/query-keys";
+import {
+  governorateIdFromSlug,
+  governorateSlugFromId,
+  regionIdFromSlug,
+  regionSlugFromId,
+} from "@/lib/location-slug";
 import { toast } from "@/lib/toast";
 import type { Business, Governorate, Region } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -86,8 +92,17 @@ export function AdminBusinessesList({
   const setView = useUiStore((s) => s.setAdminListView);
 
   const [query, setQuery] = useSearchParam("q");
-  const [governorateId, setGovernorateId] = useFilterParam("governorateId");
-  const [regionId, setRegionId] = useFilterParam("regionId");
+  // the URL carries a readable slug ("gov=rif-dimashq"), not the raw id —
+  // every call below still uses the real id, resolved against the loaded list
+  const [govSlug, setGovSlug] = useFilterParam("gov");
+  const [regionSlug, setRegionSlug] = useFilterParam("region");
+  const governorateId =
+    govSlug === ALL ? ALL : governorateIdFromSlug(govSlug, governorates) || ALL;
+  const regionId = regionSlug === ALL ? ALL : regionIdFromSlug(regionSlug, regions) || ALL;
+  const setGovernorateId = (id: string) =>
+    setGovSlug(id === ALL ? ALL : governorateSlugFromId(id, governorates, lang) || ALL);
+  const setRegionId = (id: string) =>
+    setRegionSlug(id === ALL ? ALL : regionSlugFromId(id, regions, lang) || ALL);
   const [pendingToggle, setPendingToggle] = useState<Business | null>(null);
   const [isTogglingAccount, setIsTogglingAccount] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Business | null>(null);

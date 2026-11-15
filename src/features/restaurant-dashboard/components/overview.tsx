@@ -165,7 +165,7 @@ export function DashboardOverview() {
           numeric={false}
         />
         <StatCard
-          label={t.dashboard.menuViews}
+          label={isStore ? t.dashboard.productsViews : t.dashboard.menuViews}
           value={analytics.menuViews.toLocaleString("en-US")}
           icon={Eye}
           accent="success"

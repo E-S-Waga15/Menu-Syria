@@ -81,17 +81,16 @@ export function RestaurantDashboardShell({
     },
     { href: `${base}/offers`, label: t.offers.title, icon: Tag },
     { href: `${base}/orders`, label: t.dashboard.orders, icon: ClipboardList },
-    {
-      href: `${base}/kitchen`,
-      label: t.dashboard.kitchenScreen,
-      icon: ChefHat,
-    },
-    // Tables/reservations are a restaurant-only concept — a store has no
-    // dine-in floor, so the nav item is left out entirely rather than shown
-    // locked (not a plan upsell, just not applicable to this business type).
+    // Kitchen/tables are restaurant-only concepts (food prep, a dine-in
+    // floor) — a store has neither, so both nav items are left out entirely
+    // rather than shown locked (not a plan upsell, just not applicable to
+    // this business type).
     ...(isStore
       ? []
-      : [{ href: `${base}/tables`, label: t.dashboard.tables, icon: Table2 }]),
+      : [
+          { href: `${base}/kitchen`, label: t.dashboard.kitchenScreen, icon: ChefHat },
+          { href: `${base}/tables`, label: t.dashboard.tables, icon: Table2 },
+        ]),
     {
       href: `${base}/whatsapp-orders`,
       label: t.dashboard.whatsappOrders,

@@ -11,6 +11,12 @@ import {
 import { GovernorateRegionSelect } from "@/components/shared/governorate-region-select";
 import { Input } from "@/components/ui/input";
 import { RestaurantCard } from "@/features/marketing/components/restaurant-card";
+import {
+  governorateIdFromSlug,
+  governorateSlugFromId,
+  regionIdFromSlug,
+  regionSlugFromId,
+} from "@/lib/location-slug";
 import type { Business, Governorate, LocalizedText, Region } from "@/lib/types";
 import {
   useFilterParam,
@@ -55,8 +61,18 @@ export function BusinessDirectory<
   copy: DirectoryCopy;
 }) {
   const [search, setSearch] = useSearchParam("q");
-  const [governorateId, setGovernorateId] = useFilterParam("governorateId");
-  const [regionId, setRegionId] = useFilterParam("regionId");
+  // the URL carries a readable slug ("gov=rif-dimashq"), not the raw id —
+  // everything below this still works with the real id, resolved against
+  // the governorates/regions list already loaded for the page
+  const [govSlug, setGovSlug] = useFilterParam("gov");
+  const [regionSlug, setRegionSlug] = useFilterParam("region");
+  const governorateId =
+    govSlug === ALL ? ALL : governorateIdFromSlug(govSlug, governorates) || ALL;
+  const regionId = regionSlug === ALL ? ALL : regionIdFromSlug(regionSlug, regions) || ALL;
+  const setGovernorateId = (id: string) =>
+    setGovSlug(id === ALL ? ALL : governorateSlugFromId(id, governorates, lang) || ALL);
+  const setRegionId = (id: string) =>
+    setRegionSlug(id === ALL ? ALL : regionSlugFromId(id, regions, lang) || ALL);
   const [page, setPage] = usePageParam();
 
   const separator = lang === "ar" ? "، " : ", ";
