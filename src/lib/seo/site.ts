@@ -29,5 +29,9 @@ export function alternatesFor(lang: Locale, path: string) {
  * everywhere else on the site — not a generated placeholder.
  */
 export function ogImageFor(logoUrl: string): string {
-  return `${SITE_URL}/_next/image?url=${encodeURIComponent(logoUrl)}&w=1200&q=75`;
+  // `w` must be one of next.config's `deviceSizes`/`imageSizes` — anything
+  // else 400s on Vercel's optimizer, and a share-link crawler (WhatsApp's
+  // especially) that hits a 400 shows no image at all, not even this
+  // function's own no-logo fallback.
+  return `${SITE_URL}/_next/image?url=${encodeURIComponent(logoUrl)}&w=1080&q=75`;
 }

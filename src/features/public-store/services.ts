@@ -47,6 +47,8 @@ function normalizePublicCategory(
     storeId: String(raw.businessId ?? raw.storeId ?? storeId),
     name: raw.name as LocalizedText,
     sortOrder: Number(raw.sortOrder ?? 0),
+    imageUrl:
+      typeof raw.imageUrl === "string" && raw.imageUrl ? raw.imageUrl : undefined,
   };
 }
 
