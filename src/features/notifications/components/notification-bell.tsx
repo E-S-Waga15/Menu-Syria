@@ -10,7 +10,7 @@ import {
   listenForForegroundPush,
   syncPushNotificationsIfGranted,
 } from "@/features/notifications/lib/push";
-import { getNotifications } from "@/features/notifications/services";
+import { getUnreadNotificationsCount } from "@/features/notifications/services";
 import { useI18n } from "@/i18n/client";
 import { queryKeys } from "@/lib/api/query-keys";
 import { toast } from "@/lib/toast";
@@ -35,9 +35,9 @@ import { toast } from "@/lib/toast";
 export function NotificationBell({ href }: { href: string }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
-  const { data: unreadNotifications = [] } = useQuery({
+  const { data: unread = 0 } = useQuery({
     queryKey: queryKeys.notifications.unread,
-    queryFn: () => getNotifications(true),
+    queryFn: getUnreadNotificationsCount,
     refetchInterval: 60_000,
   });
 
@@ -53,8 +53,6 @@ export function NotificationBell({ href }: { href: string }) {
     });
     return () => unsubscribe();
   }, [queryClient]);
-
-  const unread = unreadNotifications.length;
 
   return (
     <Link

@@ -21,13 +21,16 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { LoadingSpinner } from "@/components/shared/loading-spinner";
+import { RelativeTime } from "@/features/notifications/components/relative-time";
 import { notificationHref } from "@/features/notifications/lib/href";
 import { enablePushNotifications } from "@/features/notifications/lib/push";
-import { markNotificationRead } from "@/features/notifications/services";
+import type { useNotificationsFeed } from "@/features/notifications/lib/use-notifications-feed";
 import { useI18n } from "@/i18n/client";
+import { fmt } from "@/i18n/fmt";
 import { ApiError } from "@/lib/api/client";
 import { toast } from "@/lib/toast";
-import type { AppNotification, NotificationType } from "@/lib/types";
+import type { NotificationType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const TYPE_ICON: Record<NotificationType, typeof Bell> = {
@@ -51,24 +54,36 @@ const URGENT_TYPES: NotificationType[] = [
   "new_order",
 ];
 
+export type NotificationsFeed = ReturnType<typeof useNotificationsFeed>;
+
 /**
- * The notice list, shared by every dashboard and by customers.
+ * The notice list, shared by every dashboard and by customers. State (pages,
+ * filter, mutations) comes from `useNotificationsFeed`, so the four role
+ * wrappers only supply a header.
  *
  * Unread is carried by a left edge and weight rather than a coloured row: the
  * list is read top to bottom, and tinting whole rows made the urgent ones
  * compete with the merely unread.
  */
-export function NotificationsList({
-  notifications,
-  onChange,
-}: {
-  notifications: AppNotification[];
-  /** called after a read/unread toggle actually succeeds, so the caller's
-   * own fetched list (and the header bell's unread count) can refresh */
-  onChange?: () => void;
-}) {
+export function NotificationsList({ feed }: { feed: NotificationsFeed }) {
   const { t, lang } = useI18n();
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const {
+    notifications,
+    total,
+    unreadOnly,
+    setUnreadOnly,
+    isPending,
+    isError,
+    refetch,
+    hasNextPage,
+    isFetchingNextPage,
+    isLoadMoreError,
+    fetchNextPage,
+    setRead,
+    markAllRead,
+    isMarkingAll,
+  } = feed;
+
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(
     () =>
@@ -78,8 +93,7 @@ export function NotificationsList({
   );
   const [enabling, setEnabling] = useState(false);
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
-  const shown = unreadOnly ? notifications.filter((n) => !n.isRead) : notifications;
+  const hasUnread = notifications.some((n) => !n.isRead);
 
   const enableBrowserNotifications = async () => {
     setEnabling(true);
@@ -94,22 +108,26 @@ export function NotificationsList({
     }
   };
 
-  const setRead = async (id: string, isRead: boolean) => {
+  const failure = (error: unknown) =>
+    toast.error(error instanceof ApiError ? error.message : t.common.saveFailed);
+
+  const toggleRead = async (id: string, isRead: boolean) => {
     setPendingId(id);
     try {
-      await markNotificationRead(id, isRead);
-      onChange?.();
+      await setRead(id, isRead);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t.common.saveFailed);
+      failure(error);
     } finally {
       setPendingId(null);
     }
   };
 
-  const markAllRead = async () => {
-    const unread = notifications.filter((n) => !n.isRead);
-    await Promise.all(unread.map((n) => markNotificationRead(n.id, true)));
-    onChange?.();
+  const markEverythingRead = async () => {
+    try {
+      await markAllRead();
+    } catch (error) {
+      failure(error);
+    }
   };
 
   const pushBanner = permission === "default" && (
@@ -128,7 +146,56 @@ export function NotificationsList({
     </div>
   );
 
-  if (notifications.length === 0) {
+  const filters = (
+    <div className="flex items-center gap-1.5">
+      {(
+        [
+          { value: false, label: t.notifications.filterAll },
+          { value: true, label: t.notifications.filterUnread },
+        ] as const
+      ).map((filter) => (
+        <button
+          key={filter.label}
+          type="button"
+          onClick={() => setUnreadOnly(filter.value)}
+          aria-pressed={unreadOnly === filter.value}
+          className={cn(
+            "cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-200",
+            unreadOnly === filter.value
+              ? "bg-primary text-primary-foreground"
+              : "bg-surface-container text-foreground/70 hover:bg-surface-container-high",
+          )}
+        >
+          {filter.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (isPending) {
+    return (
+      <div className="space-y-4">
+        {pushBanner}
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="space-y-4">
+        {pushBanner}
+        <div className="rounded-2xl border border-dashed border-border p-10 text-center">
+          <p className="font-semibold">{t.notifications.loadFailed}</p>
+          <Button className="mt-4" variant="outline" size="sm" onClick={() => void refetch()}>
+            {t.notifications.retry}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (notifications.length === 0 && !unreadOnly) {
     return (
       <div className="space-y-4">
         {pushBanner}
@@ -147,40 +214,28 @@ export function NotificationsList({
     <div className="space-y-4">
       {pushBanner}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          {(
-            [
-              { value: false, label: t.notifications.filterAll },
-              { value: true, label: t.notifications.filterUnread },
-            ] as const
-          ).map((filter) => (
-            <button
-              key={filter.label}
-              type="button"
-              onClick={() => setUnreadOnly(filter.value)}
-              aria-pressed={unreadOnly === filter.value}
-              className={cn(
-                "cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-200",
-                unreadOnly === filter.value
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-surface-container text-foreground/70 hover:bg-surface-container-high",
-              )}
-            >
-              {filter.label}
-            </button>
-          ))}
-        </div>
-
-        {unreadCount > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => void markAllRead()}>
+        {filters}
+        {hasUnread && (
+          <Button
+            variant="ghost"
+            size="sm"
+            loading={isMarkingAll}
+            onClick={() => void markEverythingRead()}
+          >
             <CheckCheck className="size-4" />
             {t.notifications.markAllRead}
           </Button>
         )}
       </div>
 
+      {notifications.length === 0 && (
+        <p className="rounded-2xl border border-dashed border-border p-10 text-center text-sm font-semibold text-muted-foreground">
+          {t.notifications.empty}
+        </p>
+      )}
+
       <ul className="space-y-2.5">
-        {shown.map((notification) => {
+        {notifications.map((notification) => {
           const Icon = TYPE_ICON[notification.type] ?? Bell;
           const read = notification.isRead;
           const urgent = URGENT_TYPES.includes(notification.type);
@@ -208,6 +263,10 @@ export function NotificationsList({
                 >
                   {notification.message}
                 </span>
+                <RelativeTime
+                  date={notification.createdAt}
+                  className="mt-1 block text-xs font-medium text-muted-foreground"
+                />
               </span>
               {!read && (
                 <span
@@ -233,7 +292,7 @@ export function NotificationsList({
               {href ? (
                 <Link
                   href={href}
-                  onClick={() => !read && void setRead(notification.id, true)}
+                  onClick={() => !read && void toggleRead(notification.id, true)}
                   className={className}
                 >
                   {body}
@@ -242,7 +301,7 @@ export function NotificationsList({
                 <button
                   type="button"
                   disabled={pending}
-                  onClick={() => void setRead(notification.id, !read)}
+                  onClick={() => void toggleRead(notification.id, !read)}
                   className={cn(className, "cursor-pointer")}
                 >
                   {body}
@@ -252,6 +311,33 @@ export function NotificationsList({
           );
         })}
       </ul>
+
+      {(hasNextPage || isLoadMoreError) && (
+        <div className="flex flex-col items-center gap-2 pt-1">
+          <p className="text-xs font-medium text-muted-foreground tabular-nums">
+            {fmt(t.notifications.shownOfTotal, {
+              shown: String(notifications.length),
+              total: String(total),
+            })}
+          </p>
+          {isLoadMoreError && (
+            <p className="text-sm font-semibold text-destructive">
+              {t.notifications.loadFailed}
+            </p>
+          )}
+          <Button
+            variant="outline"
+            loading={isFetchingNextPage}
+            onClick={fetchNextPage}
+          >
+            {isLoadMoreError
+              ? t.notifications.retry
+              : isFetchingNextPage
+                ? t.notifications.loadingMore
+                : t.notifications.loadMore}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -96,5 +96,7 @@ export const queryKeys = {
      * it to the caller's own token, so one key serves every dashboard */
     all: ["notifications"] as const,
     unread: ["notifications", { unread: true }] as const,
+    /** the paginated feed for one filter (all / unread only) */
+    feed: (unreadOnly: boolean) => ["notifications", "feed", { unreadOnly }] as const,
   },
 } as const;

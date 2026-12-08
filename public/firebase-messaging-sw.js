@@ -5,6 +5,52 @@
 // with src/lib/firebase.ts (none of this is secret — these are public
 // client identifiers, not credentials, matching Firebase's own guidance to
 // hardcode them here).
+
+// The click handler is registered BEFORE the Firebase scripts load: Firebase
+// installs its own `notificationclick` listener, and listeners run in
+// registration order, so ours gets to claim the click first and stop Firebase
+// from opening a second window.
+self.addEventListener("notificationclick", (event) => {
+  const data = event.notification.data || {};
+  const fcm = data.FCM_MSG || {};
+  const target =
+    data.url ||
+    data.link ||
+    (fcm.data && (fcm.data.url || fcm.data.link)) ||
+    (fcm.notification && fcm.notification.click_action) ||
+    "/";
+
+  event.notification.close();
+  // we handled it — don't let Firebase's own listener open another window
+  event.stopImmediatePropagation();
+
+  const url = new URL(target, self.location.origin);
+  // never navigate off-site because of a message payload
+  const destination = url.origin === self.location.origin ? url.href : self.location.origin + "/";
+
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      for (const client of windows) {
+        if (new URL(client.url).origin !== self.location.origin) continue;
+        try {
+          const focused = await client.focus();
+          if ("navigate" in focused && focused.url !== destination) {
+            await focused.navigate(destination);
+          }
+          return;
+        } catch {
+          // fall through to opening a fresh window
+        }
+      }
+      await self.clients.openWindow(destination);
+    })(),
+  );
+});
+
 importScripts("https://www.gstatic.com/firebasejs/13.0.0/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/13.0.0/firebase-messaging-compat.js");
 
@@ -19,11 +65,20 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+// A message that carries a `notification` block is displayed by the Firebase
+// SDK itself, so showing it again here is what produced duplicates. Only
+// data-only messages (no `notification` block) need a manual notification.
 messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title ?? "منيو سوريا";
-  const body = payload.notification?.body ?? "";
+  if (payload.notification) return;
+
+  const data = payload.data || {};
+  const title = data.title || "منيو سوريا";
   self.registration.showNotification(title, {
-    body,
+    body: data.body || "",
     icon: "/notification-icon.png",
+    // a repeat delivery of the same notice replaces rather than stacks
+    tag: data.notificationId || undefined,
+    data: { url: data.url || data.link || "/" },
+    dir: "auto",
   });
 });

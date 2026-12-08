@@ -145,15 +145,53 @@ export async function listenForForegroundPush(
     const title = payload.notification?.title ?? payload.data?.title ?? "";
     const body = payload.notification?.body ?? payload.data?.body ?? "";
 
-    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-      try {
-        new Notification(title || "منيو سوريا", { body, icon: "/notification-icon.png" });
-      } catch {
-        // some browsers (notably iOS Safari) don't support the page-context
-        // Notification constructor at all — onReceive below still covers it
-      }
-    }
+    void showSystemNotification(title, body, {
+      tag: payload.data?.notificationId,
+      url: payload.data?.url ?? payload.data?.link,
+    });
 
     onReceive(title, body);
   });
+}
+
+/**
+ * Shows an OS-level notification from the page. Goes through the service
+ * worker registration because Android Chrome throws on the page-context
+ * `new Notification()`; that constructor stays as a fallback for browsers
+ * with no registration. The `tag` makes a repeated delivery replace the
+ * earlier one, and `url` is read by the worker's `notificationclick`.
+ */
+async function showSystemNotification(
+  title: string,
+  body: string,
+  options: { tag?: string; url?: string },
+): Promise<void> {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const heading = title || "منيو سوريا";
+  const init: NotificationOptions = {
+    body,
+    icon: "/notification-icon.png",
+    tag: options.tag,
+    data: { url: options.url ?? "/" },
+    dir: "auto",
+  };
+
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration(
+      "/firebase-messaging-sw.js",
+    );
+    if (registration) {
+      await registration.showNotification(heading, init);
+      return;
+    }
+  } catch (error) {
+    console.warn("[push] registration.showNotification failed", error);
+  }
+
+  try {
+    new Notification(heading, init);
+  } catch {
+    // some browsers (notably iOS Safari) don't support the page-context
+    // constructor at all — the in-app toast still covers it
+  }
 }

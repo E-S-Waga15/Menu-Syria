@@ -7,7 +7,8 @@
     "dev:clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true})\" && next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:unit": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test src/features/notifications/lib/*.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

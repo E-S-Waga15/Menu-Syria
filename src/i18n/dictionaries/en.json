@@ -876,6 +876,9 @@
     "upgradePlanContact": "To upgrade, contact:",
     "invoicingToggleTitle": "Invoicing & debt",
     "invoicingToggleDesc": "When on, every new order automatically becomes an invoice with a payment status (paid/unpaid/partial) instead of a plain print receipt — useful for stores tracking regulars' debt.",
+    "invoicingRequiresUpgrade": "This feature is only available on the professional plan",
+    "invoicingFeatureLocked": "Invoicing & debt isn't available on your current plan",
+    "upgradeForInvoicing": "Upgrade to the professional plan to turn orders into invoices and track customers' debt",
     "mostAddedToCart": "Most added to cart this month",
     "mostViewedNoPurchase": "Most viewed without a purchase",
     "subscriptionDaysLeft": "Days left on your subscription",
@@ -1478,7 +1481,43 @@
     "pushEnableFailed": "Couldn't enable notifications — check your browser's permission settings",
     "pushModalTitle": "Stay on top of what matters",
     "pushModalBody": "Turn on browser notifications and we'll let you know the moment something needs your attention — no need to keep checking back.",
-    "pushModalDismiss": "Not now"
+    "pushModalDismiss": "Not now",
+    "loadMore": "Show more",
+    "loadingMore": "Loading…",
+    "loadFailed": "Couldn't load notifications",
+    "retry": "Try again",
+    "shownOfTotal": "Showing {shown} of {total}",
+    "time": {
+      "now": "Just now",
+      "minute": {
+        "one": "a minute ago",
+        "two": "{n} minutes ago",
+        "few": "{n} minutes ago",
+        "many": "{n} minutes ago",
+        "other": "{n} minutes ago"
+      },
+      "hour": {
+        "one": "an hour ago",
+        "two": "{n} hours ago",
+        "few": "{n} hours ago",
+        "many": "{n} hours ago",
+        "other": "{n} hours ago"
+      },
+      "day": {
+        "one": "a day ago",
+        "two": "{n} days ago",
+        "few": "{n} days ago",
+        "many": "{n} days ago",
+        "other": "{n} days ago"
+      },
+      "week": {
+        "one": "a week ago",
+        "two": "{n} weeks ago",
+        "few": "{n} weeks ago",
+        "many": "{n} weeks ago",
+        "other": "{n} weeks ago"
+      }
+    }
   },
   "legal": {
     "updatedOn": "Last updated",
