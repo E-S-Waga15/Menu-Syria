@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate as formatDateValue } from "@/lib/date";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ import {
   Image as ImageIcon,
   LifeBuoy,
   Link2,
+  Lock,
   Mail,
   MapPin,
   MoreVertical,
@@ -99,6 +101,7 @@ import {
   getSubscriptionPlans,
 } from "@/features/marketing/services";
 import { getSupportedFulfillment } from "@/features/public-menu/lib/fulfillment";
+import { PlanLockNotice } from "@/features/restaurant-dashboard/components/plan-feature-gate";
 import { createSubscriptionRequest } from "@/features/subscription-requests/services";
 import { useBusinessProfileMutations } from "@/features/restaurant-dashboard/hooks/use-business-profile";
 import { getMyRestaurant } from "@/features/restaurant-dashboard/services";
@@ -1600,18 +1603,34 @@ function OpeningHoursSection({
  * placed (on — meant for stores running a debt ledger with regulars). No
  * extra data to collect either way, so a direct switch is enough — unlike
  * delivery's own toggle, which always needs a fee in the same request.
+ *
+ * Gated the same way as the order-management suite (`orderChannels`
+ * includes "platform" — see `PlanFeatureGate`): a business without that
+ * plan sees the switch greyed out and can't flip it, same underlying
+ * reasoning as needing real orders to turn into invoices in the first
+ * place. Tapping it while locked opens the same upgrade explanation
+ * `PlanFeatureGate` shows on a whole page, as a dialog instead since this
+ * is one control inside a page that otherwise works fine.
  */
 function InvoicingSection({
   restaurant,
+  governorates,
+  regions,
   t,
+  lang,
   save,
 }: {
   restaurant: Restaurant;
+  governorates?: Governorate[];
+  regions?: Region[];
   t: I18n["t"];
+  lang: I18n["lang"];
   save: SaveProfile;
 }) {
   const [enabled, setEnabled] = useState(!!restaurant.invoicingEnabled);
   const [saving, setSaving] = useState(false);
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const unlocked = restaurant.orderChannels?.includes("platform") ?? true;
 
   const toggle = async (next: boolean) => {
     setSaving(true);
@@ -1627,36 +1646,61 @@ function InvoicingSection({
 
   return (
     <section className="rounded-2xl border border-border/60 bg-card p-6">
-      <div className="flex items-center justify-between gap-4">
+      <div
+        className={cn(
+          "flex items-center justify-between gap-4",
+          !unlocked && "cursor-pointer opacity-60",
+        )}
+        onClick={() => !unlocked && setShowUpgrade(true)}
+      >
         <div className="flex items-center gap-3">
           <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[#8b5cf6] text-white">
             <Receipt className="size-6" />
           </span>
           <div>
-            <p className="font-heading text-base font-bold">
+            <p className="flex items-center gap-2 font-heading text-base font-bold">
               {t.dashboard.invoicingToggleTitle}
+              {!unlocked && <Lock className="size-4 text-muted-foreground" />}
             </p>
             <p className="text-sm text-muted-foreground">
-              {t.dashboard.invoicingToggleDesc}
+              {unlocked
+                ? t.dashboard.invoicingToggleDesc
+                : t.dashboard.invoicingRequiresUpgrade}
             </p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <Switch
             checked={enabled}
-            disabled={saving}
+            disabled={saving || !unlocked}
             onCheckedChange={(v) => void toggle(v)}
           />
-          <span
-            className={cn(
-              "text-sm font-bold",
-              enabled ? "text-success" : "text-destructive",
-            )}
-          >
-            {enabled ? t.dashboard.modeEnabled : t.dashboard.modeDisabled}
-          </span>
+          {unlocked && (
+            <span
+              className={cn(
+                "text-sm font-bold",
+                enabled ? "text-success" : "text-destructive",
+              )}
+            >
+              {enabled ? t.dashboard.modeEnabled : t.dashboard.modeDisabled}
+            </span>
+          )}
         </div>
       </div>
+
+      <Dialog open={showUpgrade} onOpenChange={setShowUpgrade}>
+        <DialogContent className="sm:max-w-md">
+          <PlanLockNotice
+            title={t.dashboard.invoicingFeatureLocked}
+            body={t.dashboard.upgradeForInvoicing}
+            restaurant={restaurant}
+            governorates={governorates}
+            regions={regions}
+            t={t}
+            lang={lang}
+          />
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
@@ -2011,12 +2055,7 @@ function SubscriptionSection({
     }
   };
 
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString(lang === "ar" ? "ar-SY" : "en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
+  const formatDate = (iso: string) => formatDateValue(iso);
   const daysRemaining = Math.max(
     0,
     Math.ceil(
@@ -2596,7 +2635,14 @@ export function BusinessProfile() {
                   <PaymentQrSection restaurant={restaurant} t={t} save={save} />
                 </div>
                 <OpeningHoursSection restaurant={restaurant} t={t} save={save} />
-                <InvoicingSection restaurant={restaurant} t={t} save={save} />
+                <InvoicingSection
+                  restaurant={restaurant}
+                  governorates={governorates}
+                  regions={regions}
+                  t={t}
+                  lang={lang}
+                  save={save}
+                />
               </div>
             </SectionErrorBoundary>
           </TabsContent>

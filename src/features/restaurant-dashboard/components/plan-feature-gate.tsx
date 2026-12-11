@@ -15,6 +15,62 @@ import { getMyRestaurant } from "@/features/restaurant-dashboard/services";
 import { getGovernorates, getRegions } from "@/features/marketing/services";
 import { useI18n } from "@/i18n/client";
 import { queryKeys } from "@/lib/api/query-keys";
+import type { Governorate, Region, Restaurant } from "@/lib/types";
+
+type I18n = ReturnType<typeof useI18n>;
+
+/**
+ * The "why is this locked, who do I ask" block itself — a title/body pair
+ * over the same agent-or-platform contact card used everywhere else a plan
+ * gate shows up. Shared so a feature can be gated as a whole page
+ * (`PlanFeatureGate`) or as one control inside a page that otherwise works
+ * fine (e.g. invoicing's toggle in settings) without the explanation itself
+ * drifting into two different looks.
+ */
+export function PlanLockNotice({
+  title,
+  body,
+  restaurant,
+  governorates,
+  regions,
+  t,
+  lang,
+}: {
+  title: string;
+  body: string;
+  restaurant: Restaurant;
+  governorates?: Governorate[];
+  regions?: Region[];
+  t: I18n["t"];
+  lang: I18n["lang"];
+}) {
+  return (
+    <div className="space-y-5">
+      <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-8 text-center">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <Lock className="size-6" />
+        </span>
+        <h2 className="mt-4 font-heading text-lg font-bold">{title}</h2>
+        <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">{body}</p>
+      </div>
+
+      <p className="text-sm font-semibold text-muted-foreground">
+        {t.dashboard.upgradePlanContact}
+      </p>
+      {restaurant.agent ? (
+        <AgentContactCard
+          agent={restaurant.agent}
+          governorates={governorates}
+          regions={regions}
+          t={t}
+          lang={lang}
+        />
+      ) : (
+        <PlatformContactCard t={t} />
+      )}
+    </div>
+  );
+}
 
 /**
  * Wraps a dashboard page's real content, showing it only once the business's
@@ -53,33 +109,15 @@ export function PlanFeatureGate({ children }: { children: ReactNode }) {
 
   if (unlocked) return <>{children}</>;
 
-  const title = t.dashboard.ordersFeatureLocked;
-  const body = t.dashboard.upgradeForOrders;
-
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-8 text-center">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Lock className="size-6" />
-        </span>
-        <h2 className="mt-4 font-heading text-lg font-bold">{title}</h2>
-        <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">{body}</p>
-      </div>
-
-      <p className="text-sm font-semibold text-muted-foreground">
-        {t.dashboard.upgradePlanContact}
-      </p>
-      {restaurant.agent ? (
-        <AgentContactCard
-          agent={restaurant.agent}
-          governorates={governorates}
-          regions={regions}
-          t={t}
-          lang={lang}
-        />
-      ) : (
-        <PlatformContactCard t={t} />
-      )}
-    </div>
+    <PlanLockNotice
+      title={t.dashboard.ordersFeatureLocked}
+      body={t.dashboard.upgradeForOrders}
+      restaurant={restaurant}
+      governorates={governorates}
+      regions={regions}
+      t={t}
+      lang={lang}
+    />
   );
 }
