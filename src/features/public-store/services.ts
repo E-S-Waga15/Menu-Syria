@@ -21,6 +21,8 @@ export interface PublicStoreCatalog {
   products: StoreProduct[];
   governorateName: LocalizedText;
   regionName: LocalizedText;
+  /** the store's plan expired — show the unavailable card, no catalog */
+  unavailable?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +131,7 @@ export async function getPublicStoreCatalog(
     products: RawRecord[];
     governorateName: LocalizedText;
     regionName: LocalizedText;
+    unavailable?: boolean;
   }>(`/store-catalog/${slug}`);
   if (!raw) return undefined;
   const storeId = raw.store.id;
@@ -138,5 +141,6 @@ export async function getPublicStoreCatalog(
     products: raw.products.map((p) => normalizePublicProduct(p, storeId)),
     governorateName: raw.governorateName,
     regionName: raw.regionName,
+    unavailable: raw.unavailable === true,
   };
 }

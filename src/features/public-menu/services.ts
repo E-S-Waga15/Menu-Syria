@@ -37,6 +37,8 @@ export interface PublicMenu {
   items: MenuItem[];
   governorateName: LocalizedText;
   regionName: LocalizedText;
+  /** the business's plan expired — show the unavailable card, no menu */
+  unavailable?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -127,6 +129,7 @@ export async function getPublicMenu(
     items: RawRecord[];
     governorateName: LocalizedText;
     regionName: LocalizedText;
+    unavailable?: boolean;
   }>(`/menu/${slug}`);
   if (!raw) return undefined;
   const restaurantId = raw.restaurant.id;
@@ -136,6 +139,7 @@ export async function getPublicMenu(
     items: raw.items.map((i) => normalizePublicItem(i, restaurantId)),
     governorateName: raw.governorateName,
     regionName: raw.regionName,
+    unavailable: raw.unavailable === true,
   };
 }
 

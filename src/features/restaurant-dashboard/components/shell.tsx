@@ -33,6 +33,7 @@ import {
 } from "@/components/shared/dashboard-shell";
 import { useAuthStore } from "@/features/auth/store";
 import { useHydratedSession } from "@/features/auth/use-hydrated-session";
+import { PlanExpiredDialog } from "@/features/restaurant-dashboard/components/plan-expired-dialog";
 import { getMyRestaurant } from "@/features/restaurant-dashboard/services";
 import { useI18n } from "@/i18n/client";
 import { queryKeys } from "@/lib/api/query-keys";
@@ -162,6 +163,7 @@ export function RestaurantDashboardShell({
         ) : undefined
       }
     >
+      <PlanExpiredDialog />
       {children}
     </DashboardShell>
   );

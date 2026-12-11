@@ -11,6 +11,7 @@ import {
 } from "@/features/marketing/services";
 import { getStoreBySlug } from "@/features/public-store/services";
 import { BackToMenuBar } from "@/features/public-menu/components/back-to-menu-bar";
+import { UnavailableBusiness } from "@/features/public-menu/components/unavailable-business";
 import { isLocale } from "@/i18n/config";
 import { fmt } from "@/i18n/fmt";
 import { getDictionary } from "@/i18n/get-dictionary";
@@ -49,6 +50,13 @@ export async function generateMetadata({
   ]);
   if (!resolved) return {};
   const { kind, business } = resolved;
+  // an expired plan shows only the unavailable card — nothing to index
+  if (business.unavailable) {
+    return {
+      title: `${business.name[lang]} | ${t.common.brand}`,
+      robots: { index: false, follow: false },
+    };
+  }
   // trusted from `kind` (which lookup resolved), not duck-typed off the
   // business object's own fields — see the note in BusinessDetailsGrid
   const typeLabel =
@@ -117,6 +125,18 @@ export default async function BusinessDetailsPage({
   ]);
   if (!resolved) notFound();
   const { kind, business } = resolved;
+
+  if (business.unavailable) {
+    return (
+      <UnavailableBusiness
+        name={business.name}
+        logoUrl={business.logoUrl}
+        whatsapp={business.whatsapp || business.phone}
+        lang={lang}
+        copy={t.planExpired}
+      />
+    );
+  }
 
   const [reviews, governorates, regions] = await Promise.all([
     kind === "restaurant" ? getRestaurantReviews(business.id) : Promise.resolve([]),

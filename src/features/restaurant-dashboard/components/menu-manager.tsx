@@ -22,6 +22,7 @@ import {
   MenuCategoryBar,
 } from "@/features/restaurant-dashboard/components/menu-category-bar";
 import { MenuDishDialog } from "@/features/restaurant-dashboard/components/menu-dish-dialog";
+import { usePlanLock } from "@/features/restaurant-dashboard/hooks/use-plan-lock";
 import { ItemStatsModal } from "@/features/restaurant-dashboard/components/item-stats-modal";
 import { ItemPreviewModal } from "@/features/restaurant-dashboard/components/item-preview-modal";
 import { ItemOptionsModal } from "@/features/restaurant-dashboard/components/item-options-modal";
@@ -95,6 +96,9 @@ export function MenuManager() {
   const businessId = useBusinessId(items[0]?.restaurantId);
 
   const itemMutations = useItemMutations(businessId);
+  // an expired plan freezes the menu: nothing can be added, edited, removed
+  // or reordered, and every attempt says why (the API refuses them too)
+  const { locked, notifyLocked } = usePlanLock();
 
   if (!data) {
     return <LoadingSpinner />;
@@ -137,11 +141,14 @@ export function MenuManager() {
     stagedOrderIds !== null &&
     stagedOrderIds.some((id, index) => id !== savedOrderIds[index]);
 
-  const toggleAvailability = (id: string, value: boolean) =>
-    itemMutations.setAvailability(id, value);
+  const toggleAvailability = (id: string, value: boolean) => {
+    if (locked) return notifyLocked();
+    return itemMutations.setAvailability(id, value);
+  };
 
   const confirmRemoveItem = async () => {
     if (!deletingItem) return;
+    if (locked) return notifyLocked();
     try {
       await itemMutations.remove(deletingItem.id);
       setDeletingItem(null);
@@ -151,6 +158,7 @@ export function MenuManager() {
   };
 
   const moveItemLocal = (id: string, direction: "up" | "down") => {
+    if (locked) return notifyLocked();
     const order = stagedOrderIds ?? savedOrderIds;
     const index = order.indexOf(id);
     const swapWith = direction === "up" ? index - 1 : index + 1;
@@ -162,6 +170,7 @@ export function MenuManager() {
 
   const commitOrder = async () => {
     if (!stagedOrderIds) return;
+    if (locked) return notifyLocked();
     // deliberately not caught here — the caller decides what "stay open"
     // means for whichever dialog it closes on success
     await itemMutations.reorder(
@@ -172,6 +181,10 @@ export function MenuManager() {
 
   const onDropOn = (targetId: string) => {
     if (!dragId || dragId === targetId || !canReorder) return;
+    if (locked) {
+      setDragId(null);
+      return notifyLocked();
+    }
     const order = stagedOrderIds ?? savedOrderIds;
     const from = order.indexOf(dragId);
     const to = order.indexOf(targetId);
@@ -187,6 +200,7 @@ export function MenuManager() {
   const openEdit = (item: MenuItem | null) => {
     // Adding needs a home for the new item. On "All" there is no single
     // answer, so ask rather than guessing a category the user did not choose.
+    if (locked) return notifyLocked();
     setEditing(item);
     setDialogOpen(true);
   };
@@ -195,7 +209,7 @@ export function MenuManager() {
     const index = displayOrderIds.indexOf(item.id);
     return {
       item,
-      draggable: canReorder,
+      draggable: canReorder && !locked,
       isDragging: dragId === item.id,
       onDragStart: () => setDragId(item.id),
       onDrop: () => onDropOn(item.id),
@@ -206,15 +220,24 @@ export function MenuManager() {
       onToggleAvailability: (value: boolean) =>
         toggleAvailability(item.id, value),
       onEdit: () => openEdit(item),
-      onDelete: () => setDeletingItem(item),
+      onDelete: () => (locked ? notifyLocked() : setDeletingItem(item)),
       onShowStats: () => setStatsItem(item),
       onPreview: () => setPreviewItem(item),
-      onEditOptions: () => setOptionsItem(item),
+      onEditOptions: () => (locked ? notifyLocked() : setOptionsItem(item)),
     };
   };
 
   return (
     <div className="space-y-6">
+      {locked && (
+        <p
+          role="status"
+          className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-semibold text-destructive"
+        >
+          {t.planExpired.lockedBanner}
+        </p>
+      )}
+
       <MenuCategoryBar
         categories={categories}
         activeCategory={activeCategory}
@@ -245,13 +268,15 @@ export function MenuManager() {
             {t.dashboard.noItemsFound}
           </p>
         ) : view === "list" ? (
-          <ul className="space-y-3">
+          <ul className={locked ? "space-y-3 opacity-60" : "space-y-3"}>
             {visibleItems.map((item) => (
               <MenuItemRow key={item.id} {...viewProps(item)} />
             ))}
           </ul>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div
+            className={`grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4${locked ? " opacity-60" : ""}`}
+          >
             {visibleItems.map((item) => (
               <MenuItemCard key={item.id} {...viewProps(item)} />
             ))}

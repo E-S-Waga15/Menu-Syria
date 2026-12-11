@@ -156,6 +156,9 @@ export interface Business {
    * public storefront reads. Absent/`null` means the business signed up
    * without an agent (or predates this field). */
   agent?: BusinessAgent | null;
+  /** set by the public endpoints for a business whose plan expired: the page
+   * shows only identity and the WhatsApp number, never a menu */
+  unavailable?: boolean;
   /** order channels the plan covers; omitted means both are available.
    * `orderChannels.includes("platform")` is the single source of truth for
    * whether the owner's current plan unlocks the whole order-management

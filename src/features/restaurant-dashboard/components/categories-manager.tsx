@@ -24,6 +24,7 @@ import { CategoryDialog } from "@/features/restaurant-dashboard/components/categ
 import { useAuthStore } from "@/features/auth/store";
 import { useCategoryMutations } from "@/features/restaurant-dashboard/hooks/use-catalog";
 import { useBusinessId } from "@/features/restaurant-dashboard/hooks/use-my-business";
+import { usePlanLock } from "@/features/restaurant-dashboard/hooks/use-plan-lock";
 import { getMyMenu } from "@/features/restaurant-dashboard/services";
 import { fmt, useI18n } from "@/i18n/client";
 import { queryKeys } from "@/lib/api/query-keys";
@@ -55,6 +56,8 @@ export function CategoriesManager() {
   const items = data?.items ?? [];
   const businessId = useBusinessId(items[0]?.restaurantId);
   const mutations = useCategoryMutations(businessId);
+  // an expired plan freezes categories too — every attempt explains why
+  const { locked, notifyLocked } = usePlanLock();
 
   const itemCountFor = (categoryId: string) =>
     items.filter((i) => i.categoryId === categoryId).length;
@@ -82,6 +85,7 @@ export function CategoriesManager() {
     stagedOrder.some((id, index) => id !== savedOrder[index]);
 
   const moveLocal = (id: string, direction: "up" | "down") => {
+    if (locked) return notifyLocked();
     const index = order.indexOf(id);
     const swapWith = direction === "up" ? index - 1 : index + 1;
     if (swapWith < 0 || swapWith >= order.length) return;
@@ -91,10 +95,12 @@ export function CategoriesManager() {
   };
 
   const openAdd = () => {
+    if (locked) return notifyLocked();
     setEditing(null);
     setDialogOpen(true);
   };
   const openEdit = (category: MenuCategory) => {
+    if (locked) return notifyLocked();
     setEditing(category);
     setDialogOpen(true);
   };
@@ -120,6 +126,7 @@ export function CategoriesManager() {
   };
 
   const requestDelete = (category: MenuCategory) => {
+    if (locked) return notifyLocked();
     if (itemCountFor(category.id) > 0) {
       toast.error(t.dashboard.cannotDeleteCategory);
       return;
@@ -129,6 +136,7 @@ export function CategoriesManager() {
 
   const confirmDeleteCategory = async () => {
     if (!deleting) return;
+    if (locked) return notifyLocked();
     try {
       await mutations.remove(deleting.id);
       setDeleting(null);
@@ -139,6 +147,14 @@ export function CategoriesManager() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
+      {locked && (
+        <p
+          role="status"
+          className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-semibold text-destructive"
+        >
+          {t.planExpired.lockedBanner}
+        </p>
+      )}
       <div>
         <Link
           href={`/${lang}/dashboard/menu`}
@@ -173,7 +189,9 @@ export function CategoriesManager() {
           {t.dashboard.noCategories}
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div
+          className={`grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3${locked ? " opacity-60" : ""}`}
+        >
           {sorted.map((category, index) => (
             <CategoryCard
               key={category.id}

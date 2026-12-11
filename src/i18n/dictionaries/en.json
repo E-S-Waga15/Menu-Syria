@@ -1890,5 +1890,21 @@
     "removePhone": "Remove this number",
     "ordersTitle": "My orders",
     "ordersBody": "Everything you have ordered through your account"
+  },
+  "planExpired": {
+    "publicTitle": "This menu isn't available right now",
+    "publicBody": "This business's menu is currently unavailable. You can reach them directly on the WhatsApp number below.",
+    "publicWhatsapp": "Chat on WhatsApp",
+    "publicNoContact": "This business hasn't added a contact number yet.",
+    "dialogTitle": "Your plan has expired",
+    "dialogBody": "Your plan has expired, so your menu is hidden from customers and product management is disabled. To renew, please contact the support team.",
+    "dialogBodyAgent": "Your plan has expired, so your menu is hidden from customers and product management is disabled. To renew, please contact your agent.",
+    "contactWhatsapp": "Contact us on WhatsApp",
+    "contactAgentWhatsapp": "Contact your agent on WhatsApp",
+    "supportPage": "Support & contact page",
+    "close": "Close",
+    "renewPlan": "Renew plan",
+    "lockedToast": "You can't add or edit because your current plan has expired. You can renew your plan.",
+    "lockedBanner": "Your plan has expired, so product management is disabled until you renew."
   }
 }

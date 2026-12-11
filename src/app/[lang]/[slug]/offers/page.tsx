@@ -7,6 +7,7 @@ import { getRestaurantBySlug } from "@/features/marketing/services";
 import { getStoreBySlug } from "@/features/public-store/services";
 import { isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/get-dictionary";
+import { UnavailableBusiness } from "@/features/public-menu/components/unavailable-business";
 import { isActuallyStore } from "@/lib/types";
 
 /**
@@ -32,6 +33,9 @@ export async function generateMetadata({
   const resolved = await resolveBusiness(slug);
   if (!resolved) return {};
   const t = await getDictionary(lang);
+  if (resolved.business.unavailable) {
+    return { robots: { index: false, follow: false } };
+  }
   return {
     title: `${t.offers.title} — ${resolved.business.name[lang]}`,
     description: resolved.business.description[lang],
@@ -51,6 +55,19 @@ export default async function PublicOffersPage({
   const resolved = await resolveBusiness(slug);
   if (!resolved) notFound();
   const { kind, business } = resolved;
+
+  if (business.unavailable) {
+    const t = await getDictionary(lang);
+    return (
+      <UnavailableBusiness
+        name={business.name}
+        logoUrl={business.logoUrl}
+        whatsapp={business.whatsapp || business.phone}
+        lang={lang}
+        copy={t.planExpired}
+      />
+    );
+  }
 
   const offers = await getLiveOffers(business.id);
 

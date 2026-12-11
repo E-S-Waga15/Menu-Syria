@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { MenuScreen } from "@/features/public-menu/components/menu-screen";
+import { UnavailableBusiness } from "@/features/public-menu/components/unavailable-business";
 import { getPublicMenu } from "@/features/public-menu/services";
 import { getPublicStoreCatalog } from "@/features/public-store/services";
 import { isLocale } from "@/i18n/config";
@@ -42,6 +43,7 @@ async function getCatalog(slug: string) {
       items: catalog.products,
       governorateName: catalog.governorateName,
       regionName: catalog.regionName,
+      unavailable: catalog.unavailable,
     };
   return undefined;
 }
@@ -55,6 +57,10 @@ export async function generateMetadata({
   const business = catalog?.kind === "restaurant" ? catalog.restaurant : catalog?.business;
   if (!business || !catalog) return {};
   const title = `${business.name[lang]} | ${t.common.brand}`;
+  // an expired plan has no menu to index or unfurl
+  if (catalog.unavailable) {
+    return { title, robots: { index: false, follow: false } };
+  }
   // location, then type, then the business's own description — what a
   // share link's auto-unfurled preview card (WhatsApp and the like) shows
   // under the title
@@ -107,6 +113,18 @@ export default async function PublicCatalogPage({
   // storefront slugs are locale-less on purpose — see proxy.ts
   const pageUrl = `${SITE_URL}/${slug}/menu`;
   const business = catalog.kind === "restaurant" ? catalog.restaurant : catalog.business;
+
+  if (catalog.unavailable) {
+    return (
+      <UnavailableBusiness
+        name={business.name}
+        logoUrl={business.logoUrl}
+        whatsapp={business.whatsapp || business.phone}
+        lang={lang}
+        copy={t.planExpired}
+      />
+    );
+  }
 
   return (
     <>
