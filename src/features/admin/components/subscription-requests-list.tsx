@@ -2,7 +2,17 @@
 
 import { useState } from "react";
 
-import { BadgeCheck, Check, X } from "lucide-react";
+import {
+    BadgeCheck,
+    Calendar,
+    Check,
+    Clock3,
+    CreditCard,
+    Inbox,
+    Store,
+    UserCheck,
+    X,
+} from "lucide-react";
 
 import {
     AlertDialog,
@@ -14,8 +24,19 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+    ADMIN_BUTTON,
+    AdminCard,
+    AdminCardActions,
+    AdminEmptyState,
+    AdminIconTile,
+    AdminInfoGrid,
+    AdminInfoItem,
+    AdminNote,
+    AdminStatusBadge,
+    type AdminTone,
+} from "@/features/admin/components/admin-ui";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { SubscriptionApprovalDialog } from "@/features/admin/components/subscription-approval-dialog";
 import {
@@ -26,10 +47,10 @@ import { fmt, useI18n } from "@/i18n/client";
 import { ApiError } from "@/lib/api/client";
 import { toast } from "@/lib/toast";
 
-const REQUEST_STATUS_STYLE: Record<SubscriptionRequest["status"], string> = {
-    pending: "bg-zest-soft/40 text-zest-soft-foreground",
-    approved: "bg-success/10 text-success",
-    rejected: "bg-destructive/10 text-destructive",
+const REQUEST_STATUS_TONE: Record<SubscriptionRequest["status"], AdminTone> = {
+    pending: "warning",
+    approved: "success",
+    rejected: "danger",
 };
 
 const REQUEST_STATUS_LABEL: Record<
@@ -117,74 +138,97 @@ export function SubscriptionRequestsList({
     );
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-6">
             <AdminPageHeader
                 title={t.admin.subscriptionRequests}
+                description={t.admin.subscriptionRequestsHint}
                 count={requests.length}
             />
             {requests.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-border p-14 text-center text-sm text-muted-foreground">
-                    {t.admin.noSubscriptionRequests}
-                </p>
+                <AdminEmptyState
+                    icon={Inbox}
+                    title={t.admin.noSubscriptionRequests}
+                />
             ) : (
-                <ul className="space-y-3">
+                <ul className="space-y-4">
                     {requests.map((request) => (
-                        <li
-                            key={request.id}
-                            className="flex flex-wrap items-center gap-4 rounded-2xl border border-border/60 bg-card p-4"
-                        >
-                            <div className="min-w-0 flex-1">
-                                <p className="font-semibold">
-                                    {request.business?.name ??
-                                        request.businessId}
-                                </p>
-                                <p className="mt-1 text-sm text-muted-foreground">
-                                    {request.plan?.name ?? request.planId}
-                                    {request.agent?.name
-                                        ? ` · ${request.agent.name}`
-                                        : null}
-                                    {" · "}
-                                    {dateFormat.format(
-                                        new Date(request.createdAt),
-                                    )}
-                                </p>
-                                {request.notes && (
-                                    <p className="mt-1 text-sm">{request.notes}</p>
-                                )}
-                            </div>
-                            <Badge className={REQUEST_STATUS_STYLE[request.status]}>
-                                {REQUEST_STATUS_LABEL[request.status](t)}
-                            </Badge>
-                            {request.status === "pending" && (
-                                <div className="flex gap-2">
-                                    <Button
-                                        size="sm"
-                                        onClick={() => setApproving(request)}
+                        <li key={request.id}>
+                            <AdminCard className="space-y-4">
+                                <div className="flex flex-wrap items-center gap-3.5">
+                                    <AdminIconTile icon={Store} />
+                                    <p className="min-w-0 flex-1 truncate font-heading text-base font-bold">
+                                        {request.business?.name ??
+                                            request.businessId}
+                                    </p>
+                                    <AdminStatusBadge
+                                        tone={REQUEST_STATUS_TONE[request.status]}
+                                        icon={
+                                            request.status === "approved"
+                                                ? BadgeCheck
+                                                : request.status === "pending"
+                                                  ? Clock3
+                                                  : undefined
+                                        }
                                     >
-                                        <Check className="size-4" />{" "}
-                                        {t.admin.approveRequest}
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => setRejecting(request)}
-                                    >
-                                        <X className="size-4" />{" "}
-                                        {t.admin.rejectRequest}
-                                    </Button>
+                                        {REQUEST_STATUS_LABEL[request.status](t)}
+                                    </AdminStatusBadge>
                                 </div>
-                            )}
-                            {request.status === "approved" && (
-                                <BadgeCheck className="size-5 text-success" />
-                            )}
+
+                                <AdminInfoGrid className="lg:grid-cols-3">
+                                    <AdminInfoItem
+                                        icon={CreditCard}
+                                        label={t.admin.infoPlan}
+                                    >
+                                        {request.plan?.name ?? request.planId}
+                                    </AdminInfoItem>
+                                    {request.agent?.name && (
+                                        <AdminInfoItem
+                                            icon={UserCheck}
+                                            label={t.admin.infoAgent}
+                                        >
+                                            {request.agent.name}
+                                        </AdminInfoItem>
+                                    )}
+                                    <AdminInfoItem
+                                        icon={Calendar}
+                                        label={t.admin.infoDate}
+                                    >
+                                        {dateFormat.format(
+                                            new Date(request.createdAt),
+                                        )}
+                                    </AdminInfoItem>
+                                </AdminInfoGrid>
+
+                                {request.notes && (
+                                    <AdminNote label={t.admin.infoNotes}>
+                                        {request.notes}
+                                    </AdminNote>
+                                )}
+
+                                {request.status === "pending" && (
+                                    <AdminCardActions>
+                                        <Button
+                                            className={ADMIN_BUTTON}
+                                            onClick={() => setApproving(request)}
+                                        >
+                                            <Check className="size-4" />{" "}
+                                            {t.admin.approveRequest}
+                                        </Button>
+                                        <Button
+                                            variant="outline"
+                                            className={ADMIN_BUTTON}
+                                            onClick={() => setRejecting(request)}
+                                        >
+                                            <X className="size-4" />{" "}
+                                            {t.admin.rejectRequest}
+                                        </Button>
+                                    </AdminCardActions>
+                                )}
+                            </AdminCard>
                         </li>
                     ))}
                 </ul>
             )}
-            <p className="flex items-center gap-2.5 rounded-2xl border border-border/60 bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-                <Check className="size-4 shrink-0" />
-                {t.admin.subscriptionRequestsHint}
-            </p>
 
             <SubscriptionApprovalDialog
                 open={approving !== null}

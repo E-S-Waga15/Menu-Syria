@@ -2,10 +2,17 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { CheckCircle2 } from "lucide-react";
+import { CalendarClock, CreditCard } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/shared/pagination";
+import {
+  AdminCard,
+  AdminEmptyState,
+  AdminIconTile,
+  AdminInfoGrid,
+  AdminInfoItem,
+  AdminStatusBadge,
+} from "@/features/admin/components/admin-ui";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { AdminSelect } from "@/features/admin/components/admin-select";
 import {
@@ -119,113 +126,107 @@ function SubscriptionSection({
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          {t.admin.noResults}
-        </p>
+        <AdminEmptyState icon={CreditCard} title={t.admin.noResults} />
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="space-y-3">
           {rows.map((row) => {
             const expired = row.status === "expired";
             const { payment } = row;
             return (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card p-3.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">
-                    {row.business.name}
-                  </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                    {row.plan.name}
-                    {row.plan.isFree && (
-                      <Badge variant="secondary" className="text-[10px]">
-                        {t.admin.freePlan}
-                      </Badge>
-                    )}
-                    {" · "}
-                    {row.billingCycle === "monthly"
-                      ? t.admin.durationMonthly
-                      : t.admin.durationYearly}
-                    {kind === "agent" && row.agent && (
-                      <>
-                        {" · "}
-                        {row.agent.name}
-                      </>
-                    )}
-                  </p>
-                </div>
+              <li key={row.id}>
+                <AdminCard className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-3.5">
+                    <AdminIconTile icon={CreditCard} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-heading text-base font-bold">
+                        {row.business.name}
+                      </p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                        <span>{row.plan.name}</span>
+                        {row.plan.isFree && (
+                          <AdminStatusBadge tone="neutral" className="h-5">
+                            {t.admin.freePlan}
+                          </AdminStatusBadge>
+                        )}
+                        {kind === "agent" && row.agent && (
+                          <span>· {row.agent.name}</span>
+                        )}
+                      </p>
+                    </div>
+                    <AdminStatusBadge
+                      tone={
+                        expired
+                          ? "danger"
+                          : row.status === "active"
+                            ? "success"
+                            : "neutral"
+                      }
+                    >
+                      {expired
+                        ? t.admin.statusExpired
+                        : row.status === "cancelled"
+                          ? t.admin.subscriptionCancelled
+                          : fmt(t.agent.daysLeft, { days: row.daysRemaining })}
+                    </AdminStatusBadge>
+                  </div>
 
-                <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                  {dateFormat.format(new Date(row.startDate))}
-                  {" – "}
-                  {dateFormat.format(new Date(row.endDate))}
-                </span>
-
-                <Badge
-                  className={cn(
-                    "shrink-0",
-                    expired
-                      ? "bg-destructive/10 text-destructive"
-                      : row.status === "active"
-                        ? "bg-success/10 text-success"
-                        : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {expired
-                    ? t.admin.statusExpired
-                    : row.status === "cancelled"
-                      ? t.admin.subscriptionCancelled
-                      : fmt(t.agent.daysLeft, { days: row.daysRemaining })}
-                </Badge>
-
-                {/* what the customer paid — read from `payment`, the one
-                    source of truth; a free plan is paid with an amount of 0 */}
-                {payment.status === "paid" ? (
-                  <Badge className="shrink-0 gap-1 bg-success/10 text-success">
-                    <CheckCircle2 className="size-3.5" />
-                    {t.admin.paymentPaid}
-                    {payment.isFree ? (
-                      <span>· {t.admin.freePlan}</span>
-                    ) : (
-                      <Price
-                        amount={payment.amount}
-                        currency={payment.currency}
-                        lang={lang}
-                        className="text-xs font-semibold"
-                      />
+                  <AdminInfoGrid className="lg:grid-cols-4">
+                    <AdminInfoItem
+                      icon={CalendarClock}
+                      label={t.admin.subscriptionPeriod}
+                    >
+                      <span dir="ltr">
+                        {dateFormat.format(new Date(row.startDate))}
+                        {" – "}
+                        {dateFormat.format(new Date(row.endDate))}
+                      </span>
+                    </AdminInfoItem>
+                    <AdminInfoItem label={t.admin.subscriptionCycle}>
+                      {row.billingCycle === "monthly"
+                        ? t.admin.durationMonthly
+                        : t.admin.durationYearly}
+                    </AdminInfoItem>
+                    {/* what the customer paid — read from `payment`, the one
+                        source of truth; a free plan is paid with an amount of 0 */}
+                    <AdminInfoItem label={t.admin.paymentPaid}>
+                      {payment.status === "paid" ? (
+                        payment.isFree ? (
+                          t.admin.freePlan
+                        ) : (
+                          <Price
+                            amount={payment.amount}
+                            currency={payment.currency}
+                            lang={lang}
+                            className="text-sm font-semibold"
+                          />
+                        )
+                      ) : payment.status === "cancelled" ? (
+                        t.admin.subscriptionCancelled
+                      ) : (
+                        t.admin.paymentPending
+                      )}
+                    </AdminInfoItem>
+                    {/* the agent's own dues to the platform are a separate
+                        ledger from what the customer paid */}
+                    {kind === "agent" && row.agentPaymentStatus && (
+                      <AdminInfoItem label={t.admin.agentDues}>
+                        <span
+                          className={cn(
+                            row.agentPaymentStatus === "paid" && "text-success",
+                            row.agentPaymentStatus === "overdue" &&
+                              "text-destructive",
+                          )}
+                        >
+                          {row.agentPaymentStatus === "paid"
+                            ? t.admin.paymentPaid
+                            : row.agentPaymentStatus === "overdue"
+                              ? t.admin.paymentOverdue
+                              : t.admin.paymentPending}
+                        </span>
+                      </AdminInfoItem>
                     )}
-                  </Badge>
-                ) : (
-                  <Badge className="shrink-0 bg-muted text-muted-foreground">
-                    {payment.status === "cancelled"
-                      ? t.admin.subscriptionCancelled
-                      : t.admin.paymentPending}
-                  </Badge>
-                )}
-
-                {/* the agent's own dues to the platform are a separate
-                    ledger from what the customer paid above */}
-                {kind === "agent" && row.agentPaymentStatus && (
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "shrink-0",
-                      row.agentPaymentStatus === "paid"
-                        ? "border-success/30 text-success"
-                        : row.agentPaymentStatus === "overdue"
-                          ? "border-destructive/30 text-destructive"
-                          : "border-zest-soft/50 text-zest-soft-foreground",
-                    )}
-                  >
-                    {t.admin.agentDues}:{" "}
-                    {row.agentPaymentStatus === "paid"
-                      ? t.admin.paymentPaid
-                      : row.agentPaymentStatus === "overdue"
-                        ? t.admin.paymentOverdue
-                        : t.admin.paymentPending}
-                  </Badge>
-                )}
+                  </AdminInfoGrid>
+                </AdminCard>
               </li>
             );
           })}

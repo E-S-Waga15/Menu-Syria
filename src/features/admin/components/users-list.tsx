@@ -27,9 +27,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { ADMIN_PAGE_SIZE, Pagination } from "@/components/shared/pagination";
 import { RowActions, type RowAction } from "@/components/shared/row-actions";
+import {
+  AdminCard,
+  AdminEmptyState,
+  AdminInitial,
+  AdminStatusBadge,
+} from "@/features/admin/components/admin-ui";
 import { AdminFilterBar } from "@/features/admin/components/admin-filter-bar";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { AdminSelect } from "@/features/admin/components/admin-select";
@@ -242,24 +247,19 @@ export function AdminUsersList({
       </p>
 
       {filtered.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border p-14 text-center text-sm text-muted-foreground">
-          {t.admin.noResults}
-        </p>
+        <AdminEmptyState icon={UserRound} title={t.admin.noResults} />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {pageRows.map((user) => (
-            <li
-              key={user.id}
-              className={cn(
-                "rounded-2xl border border-border/60 bg-card p-4 transition-colors duration-200 hover:border-primary/35",
-                user.status === "banned" && "opacity-80",
-              )}
-            >
+            <li key={user.id}>
+             <AdminCard
+              padding="sm"
+              interactive
+              className={cn(user.status === "banned" && "opacity-80")}
+             >
               {/* avatar + kebab, top row */}
               <div className="flex items-start gap-3">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#ffd9de] font-heading text-base font-bold text-[#90003b]">
-                  {user.name.trim().charAt(0)}
-                </span>
+                <AdminInitial>{user.name.trim().charAt(0)}</AdminInitial>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{user.name}</p>
                   <p className="mt-0.5 truncate text-xs text-muted-foreground" dir="ltr">
@@ -271,33 +271,29 @@ export function AdminUsersList({
 
               {/* role + status badges */}
               <div className="mt-3 flex flex-wrap gap-1.5">
-                <Badge className="bg-surface-container text-foreground/70">
-                  <UserRound className="me-1 size-3" />
+                <AdminStatusBadge icon={UserRound}>
                   {roleLabel[user.role]}
-                </Badge>
+                </AdminStatusBadge>
                 {user.governorateId && (
-                  <Badge className="bg-surface-container text-foreground/70">
+                  <AdminStatusBadge>
                     {governorateName(user.governorateId)}
-                  </Badge>
+                  </AdminStatusBadge>
                 )}
-                <Badge
-                  className={cn(
-                    user.status === "active"
-                      ? "bg-success/10 text-success"
-                      : "bg-destructive/10 text-destructive",
-                  )}
+                <AdminStatusBadge
+                  tone={user.status === "active" ? "success" : "danger"}
                 >
                   {user.status === "active"
                     ? t.admin.statusActive
                     : t.admin.statusBanned}
-                </Badge>
+                </AdminStatusBadge>
               </div>
 
               {/* bordered footer row */}
               <div className="mt-3 flex items-center gap-1.5 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-                <CalendarDays className="size-3.5 text-primary/70" />
+                <CalendarDays className="size-3.5" />
                 {t.admin.joinedOn} {dateFormat.format(new Date(user.joinedAt))}
               </div>
+             </AdminCard>
             </li>
           ))}
         </ul>

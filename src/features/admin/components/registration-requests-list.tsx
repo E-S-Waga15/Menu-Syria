@@ -9,7 +9,9 @@ import {
   Calendar,
   Check,
   Clock3,
+  CreditCard,
   Eye,
+  Inbox,
   MapPin,
   Phone,
   Store,
@@ -18,7 +20,6 @@ import {
   X,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ADMIN_PAGE_SIZE, Pagination } from "@/components/shared/pagination";
 import {
@@ -31,6 +32,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  ADMIN_BUTTON,
+  AdminCard,
+  AdminCardActions,
+  AdminEmptyState,
+  AdminIconTile,
+  AdminInfoGrid,
+  AdminInfoItem,
+  AdminNote,
+  AdminStatusBadge,
+  type AdminTone,
+} from "@/features/admin/components/admin-ui";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { SubscriptionApprovalDialog } from "@/features/admin/components/subscription-approval-dialog";
 import {
@@ -46,6 +59,12 @@ const TYPE_ICON: Record<RegistrationRequest["type"], typeof Store> = {
   restaurant: Store,
   store: Building2,
   agent: User,
+};
+
+const STATUS_TONE: Record<RegistrationRequest["status"], AdminTone> = {
+  pending: "warning",
+  approved: "success",
+  rejected: "danger",
 };
 
 export function RegistrationRequestsList({
@@ -127,17 +146,19 @@ export function RegistrationRequestsList({
         : t.admin.requestStatusPending;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <AdminPageHeader
         title={t.admin.registrationRequests}
+        description={t.admin.registrationRequestsHint}
         count={requests.length}
       />
       {requests.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border p-14 text-center text-sm text-muted-foreground">
-          {t.admin.noRegistrationRequests}
-        </p>
+        <AdminEmptyState
+          icon={Inbox}
+          title={t.admin.noRegistrationRequests}
+        />
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
           {pageRequests.map((request) => {
             const TypeIcon = TYPE_ICON[request.type] ?? User;
             const typeWord =
@@ -149,102 +170,93 @@ export function RegistrationRequestsList({
             const canReview =
               request.status === "pending" ||
               (request.status === "approved" && !request.applicantUserId);
+            const detailsHref = `/${lang}/admin/registration-requests/${request.id}`;
             return (
-              <li
-                key={request.id}
-                className="flex flex-wrap items-center gap-4 rounded-2xl border border-border/60 bg-card p-5 transition-colors duration-200 hover:border-primary/35"
-              >
-                <Link
-                  href={`/${lang}/admin/registration-requests/${request.id}`}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                >
-                  <TypeIcon className="size-5" />
-                </Link>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/${lang}/admin/registration-requests/${request.id}`}
-                      className="font-semibold hover:text-primary"
-                    >
-                      {request.applicantName}
+              <li key={request.id}>
+                <AdminCard className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-3.5">
+                    <Link href={detailsHref} aria-label={request.applicantName}>
+                      <AdminIconTile icon={TypeIcon} />
                     </Link>
-                    <Badge variant="secondary" className="text-[11px]">
-                      {typeWord}
-                    </Badge>
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={detailsHref}
+                        className="block truncate font-heading text-base font-bold transition-colors hover:text-primary"
+                      >
+                        {request.applicantName}
+                      </Link>
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        {typeWord}
+                      </p>
+                    </div>
+                    <AdminStatusBadge
+                      tone={STATUS_TONE[request.status]}
+                      icon={request.status === "pending" ? Clock3 : undefined}
+                    >
+                      {statusLabel(request.status)}
+                    </AdminStatusBadge>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                    <span className="flex items-center gap-1" dir="ltr">
-                      <Phone className="size-3.5" />
-                      {request.phone}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Calendar className="size-3.5" />
+
+                  <AdminInfoGrid>
+                    <AdminInfoItem icon={Phone} label={t.admin.infoPhone}>
+                      <span dir="ltr">{request.phone}</span>
+                    </AdminInfoItem>
+                    <AdminInfoItem icon={Calendar} label={t.admin.infoDate}>
                       {new Intl.DateTimeFormat(
                         lang === "ar" ? "ar-SY" : "en-GB",
+                        { day: "numeric", month: "short", year: "numeric" },
                       ).format(new Date(request.createdAt))}
-                    </span>
+                    </AdminInfoItem>
                     {request.district?.name && (
-                      <span className="flex items-center gap-1">
-                        <MapPin className="size-3.5" />
+                      <AdminInfoItem icon={MapPin} label={t.admin.infoRegion}>
                         {request.district.name}
-                      </span>
+                      </AdminInfoItem>
                     )}
-                  </div>
-                  {request.agent?.name && (
-                    <p className="mt-1.5 flex items-center gap-1 text-sm text-success">
-                      <UserCheck className="size-3.5" />
-                      {t.admin.referredByAgent} {request.agent.name}
-                    </p>
-                  )}
-                  {request.plan && (
-                    <p className="mt-1.5 text-sm font-semibold text-primary">
-                      {request.plan.name}
-                    </p>
-                  )}
+                    {request.agent?.name && (
+                      <AdminInfoItem icon={UserCheck} label={t.admin.infoAgent}>
+                        {request.agent.name}
+                      </AdminInfoItem>
+                    )}
+                    {request.plan && (
+                      <AdminInfoItem icon={CreditCard} label={t.admin.infoPlan}>
+                        {request.plan.name}
+                      </AdminInfoItem>
+                    )}
+                  </AdminInfoGrid>
+
                   {request.notes && (
-                    <p className="mt-1.5 text-sm">{request.notes}</p>
+                    <AdminNote label={t.admin.infoNotes}>
+                      {request.notes}
+                    </AdminNote>
                   )}
-                </div>
-                <Badge
-                  className={cn(
-                    request.status === "approved" && "bg-success/10 text-success",
-                    request.status === "rejected" &&
-                      "bg-destructive/10 text-destructive",
-                    request.status === "pending" && "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {statusLabel(request.status)}
-                </Badge>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    render={
-                      <Link
-                        href={`/${lang}/admin/registration-requests/${request.id}`}
-                      />
-                    }
-                  >
-                    <Eye className="size-4" /> {t.admin.viewDetails}
-                  </Button>
-                  {canReview && (
-                    <>
-                      <Button size="sm" onClick={() => setApproving(request)}>
-                        <Check className="size-4" /> {t.admin.approveRequest}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setRejecting(request)}
-                      >
-                        <X className="size-4" /> {t.admin.rejectRequest}
-                      </Button>
-                    </>
-                  )}
-                </div>
-                {request.status === "pending" && (
-                  <Clock3 className="size-4 shrink-0 text-muted-foreground" />
-                )}
+
+                  <AdminCardActions>
+                    {canReview && (
+                      <>
+                        <Button
+                          className={ADMIN_BUTTON}
+                          onClick={() => setApproving(request)}
+                        >
+                          <Check className="size-4" /> {t.admin.approveRequest}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className={ADMIN_BUTTON}
+                          onClick={() => setRejecting(request)}
+                        >
+                          <X className="size-4" /> {t.admin.rejectRequest}
+                        </Button>
+                      </>
+                    )}
+                    <Button
+                      variant="ghost"
+                      className={cn(ADMIN_BUTTON, "ms-auto")}
+                      render={<Link href={detailsHref} />}
+                    >
+                      <Eye className="size-4" /> {t.admin.viewDetails}
+                    </Button>
+                  </AdminCardActions>
+                </AdminCard>
               </li>
             );
           })}

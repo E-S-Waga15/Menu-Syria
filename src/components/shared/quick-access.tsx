@@ -46,7 +46,7 @@ export function QuickAccess({
           <li key={item.href}>
             <Link
               href={item.href}
-              className="group flex h-full transform-gpu flex-col gap-3 rounded-2xl border border-border/60 bg-card p-4 transition-[border-color,translate] duration-200 ease-smooth hover:-translate-y-0.5 hover:border-primary/35 sm:flex-row sm:items-start sm:gap-3.5 sm:p-5"
+              className="group flex h-full flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4 transition-colors duration-200 hover:border-border hover:bg-accent/40 sm:flex-row sm:items-start sm:gap-3.5 sm:p-5"
             >
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#ffd9de] text-[#90003b] transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
                 <item.icon className="size-5" />

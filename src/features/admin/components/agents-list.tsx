@@ -11,7 +11,7 @@ import {
   useSearchParam,
 } from "@/lib/url-state";
 
-import { Eye, Power, Store, Trash2 } from "lucide-react";
+import { Eye, Handshake, Power, Store, Trash2 } from "lucide-react";
 
 import {
   AlertDialog,
@@ -23,9 +23,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/shared/pagination";
 import { SafeImage } from "@/components/shared/safe-image";
+import {
+  AdminCard,
+  AdminEmptyState,
+  AdminStatusBadge,
+} from "@/features/admin/components/admin-ui";
 import { AdminFilterBar } from "@/features/admin/components/admin-filter-bar";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { RowActions, type RowAction } from "@/components/shared/row-actions";
@@ -265,16 +269,16 @@ export function AdminAgentsList({
       </p>
 
       {rows.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border p-14 text-center text-sm text-muted-foreground">
-          {t.admin.noResults}
-        </p>
+        <AdminEmptyState icon={Handshake} title={t.admin.noResults} />
       ) : view === "grid" ? (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((agent) => (
-            <li
-              key={agent.id}
-              className="group flex items-start gap-3 rounded-2xl border border-border/60 bg-card p-4 transition-colors duration-200 hover:border-primary/35"
-            >
+            <li key={agent.id}>
+             <AdminCard
+              padding="sm"
+              interactive
+              className="group flex items-start gap-3"
+             >
               <SafeImage
                 unoptimized
                 src={agent.photoUrl}
@@ -295,22 +299,21 @@ export function AdminAgentsList({
                 </p>
                 <div className="mt-1.5">{projects(agent)}</div>
                 {agent.status !== "active" && (
-                  <Badge className="mt-2 bg-destructive/10 text-destructive">
+                  <AdminStatusBadge tone="danger" className="mt-2">
                     {t.admin.statusBanned}
-                  </Badge>
+                  </AdminStatusBadge>
                 )}
               </div>
               <RowActions actions={actionsFor(agent)} />
+             </AdminCard>
             </li>
           ))}
         </ul>
       ) : (
         <ul className="space-y-2.5">
           {rows.map((agent) => (
-            <li
-              key={agent.id}
-              className="flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card p-3.5"
-            >
+            <li key={agent.id}>
+             <AdminCard padding="sm" className="flex flex-wrap items-center gap-3">
               <SafeImage
                 unoptimized
                 src={agent.photoUrl}
@@ -331,19 +334,15 @@ export function AdminAgentsList({
                 </p>
               </div>
               <div className="shrink-0">{projects(agent)}</div>
-              <Badge
-                className={cn(
-                  "shrink-0",
-                  agent.status !== "active"
-                    ? "bg-destructive/10 text-destructive"
-                    : "bg-success/10 text-success",
-                )}
+              <AdminStatusBadge
+                tone={agent.status !== "active" ? "danger" : "success"}
               >
                 {agent.status !== "active"
                   ? t.admin.statusBanned
                   : t.admin.statusActive}
-              </Badge>
+              </AdminStatusBadge>
               <RowActions actions={actionsFor(agent)} />
+             </AdminCard>
             </li>
           ))}
         </ul>

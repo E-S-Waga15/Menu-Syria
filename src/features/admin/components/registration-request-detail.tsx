@@ -10,6 +10,7 @@ import {
   Calendar,
   Check,
   Clock3,
+  CreditCard,
   MapPin,
   Phone,
   Store,
@@ -28,8 +29,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  ADMIN_BUTTON,
+  AdminCard,
+  AdminCardHeader,
+  AdminIconTile,
+  AdminInfoGrid,
+  AdminInfoItem,
+  AdminNote,
+  AdminStatusBadge,
+  type AdminTone,
+} from "@/features/admin/components/admin-ui";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { SubscriptionApprovalDialog } from "@/features/admin/components/subscription-approval-dialog";
 import {
@@ -45,6 +56,12 @@ const TYPE_ICON: Record<RegistrationRequest["type"], typeof Store> = {
   restaurant: Store,
   store: Building2,
   agent: User,
+};
+
+const STATUS_TONE: Record<RegistrationRequest["status"], AdminTone> = {
+  pending: "warning",
+  approved: "success",
+  rejected: "danger",
 };
 
 /**
@@ -133,6 +150,12 @@ export function RegistrationRequestDetail({
 
   const TypeIcon = TYPE_ICON[request.type] ?? User;
 
+  const dateFmt = (iso: string, long = false) =>
+    new Intl.DateTimeFormat(
+      lang === "ar" ? "ar-SY" : "en-GB",
+      long ? { day: "numeric", month: "long", year: "numeric" } : undefined,
+    ).format(new Date(iso));
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -140,7 +163,7 @@ export function RegistrationRequestDetail({
         action={
           <Button
             variant="outline"
-            size="sm"
+            className={ADMIN_BUTTON}
             onClick={() => router.push(`/${lang}/admin/registration-requests`)}
           >
             <BackIcon className="size-4" />
@@ -149,131 +172,116 @@ export function RegistrationRequestDetail({
         }
       />
 
-      <section className="rounded-2xl border border-border/60 bg-card p-5 md:p-6">
-        <div className="flex flex-wrap items-start gap-4">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <TypeIcon className="size-6" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-heading text-xl font-bold">
-                {request.applicantName}
-              </h2>
-              <Badge variant="secondary">{typeWord}</Badge>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <AdminCard padding="lg" className="space-y-5">
+            <div className="flex flex-wrap items-center gap-4">
+              <AdminIconTile icon={TypeIcon} size="lg" />
+              <div className="min-w-0 flex-1">
+                <h2 className="font-heading text-xl font-bold">
+                  {request.applicantName}
+                </h2>
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                  <span>{typeWord}</span>
+                  <span aria-hidden>·</span>
+                  <span className="flex items-center gap-1.5">
+                    <Calendar className="size-3.5" />
+                    {fmt(t.admin.submittedOn, {
+                      date: dateFmt(request.createdAt, true),
+                    })}
+                  </span>
+                </p>
+              </div>
+              <AdminStatusBadge
+                tone={STATUS_TONE[request.status]}
+                icon={request.status === "pending" ? Clock3 : undefined}
+              >
+                {statusLabel}
+              </AdminStatusBadge>
             </div>
-            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Calendar className="size-3.5" />
-              {fmt(t.admin.submittedOn, {
-                date: new Intl.DateTimeFormat(
-                  lang === "ar" ? "ar-SY" : "en-GB",
-                  { day: "numeric", month: "long", year: "numeric" },
-                ).format(new Date(request.createdAt)),
-              })}
-            </p>
-          </div>
-          <Badge
-            className={cn(
-              request.status === "approved" && "bg-success/10 text-success",
-              request.status === "rejected" &&
-                "bg-destructive/10 text-destructive",
-              request.status === "pending" && "bg-muted text-muted-foreground",
+
+            {request.notes && (
+              <AdminNote label={t.admin.infoNotes}>{request.notes}</AdminNote>
             )}
-          >
-            {request.status === "pending" && (
-              <Clock3 className="me-1 size-3.5" />
-            )}
-            {statusLabel}
-          </Badge>
+          </AdminCard>
+
+          {(request.plan || request.subscriptionStartDate) && (
+            <AdminCard padding="lg" className="space-y-4">
+              <AdminCardHeader
+                icon={CreditCard}
+                title={t.admin.subscriptionSection}
+              />
+              <AdminInfoGrid className="lg:grid-cols-3">
+                {request.plan && (
+                  <AdminInfoItem label={t.agent.currentPlan}>
+                    {request.plan.name}
+                  </AdminInfoItem>
+                )}
+                {request.subscriptionStartDate && (
+                  <AdminInfoItem label={t.agent.subscriptionStart}>
+                    <span dir="ltr">
+                      {dateFmt(request.subscriptionStartDate)}
+                    </span>
+                  </AdminInfoItem>
+                )}
+                {request.subscriptionEndDate && (
+                  <AdminInfoItem label={t.agent.subscriptionEnd}>
+                    <span dir="ltr">{dateFmt(request.subscriptionEndDate)}</span>
+                  </AdminInfoItem>
+                )}
+              </AdminInfoGrid>
+            </AdminCard>
+          )}
         </div>
 
-        {request.notes && (
-          <p className="mt-4 border-t border-border/60 pt-4 text-sm leading-relaxed text-muted-foreground">
-            {request.notes}
-          </p>
-        )}
-      </section>
+        <div className="space-y-6">
+          <AdminCard padding="lg" className="space-y-4">
+            <AdminCardHeader icon={Phone} title={t.admin.contactInfo} />
+            <AdminInfoGrid className="lg:grid-cols-1">
+              <AdminInfoItem icon={Phone} label={t.admin.infoPhone}>
+                <a
+                  href={`tel:${request.phone.replace(/\s/g, "")}`}
+                  dir="ltr"
+                  className="transition-colors hover:text-primary"
+                >
+                  {request.phone}
+                </a>
+              </AdminInfoItem>
+              {request.district?.name && (
+                <AdminInfoItem icon={MapPin} label={t.admin.infoRegion}>
+                  {request.district.name}
+                </AdminInfoItem>
+              )}
+              {request.agent?.name && (
+                <AdminInfoItem icon={UserCheck} label={t.admin.infoAgent}>
+                  {request.agent.name}
+                </AdminInfoItem>
+              )}
+            </AdminInfoGrid>
+          </AdminCard>
 
-      <section className="rounded-2xl border border-border/60 bg-card p-5 md:p-6">
-        <h2 className="font-heading text-lg font-bold">
-          {t.admin.contactInfo}
-        </h2>
-        <a
-          href={`tel:${request.phone.replace(/\s/g, "")}`}
-          className="mt-3 flex items-center gap-2.5 text-base font-semibold transition-colors hover:text-primary"
-        >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ffd9de] text-[#90003b]">
-            <Phone className="size-4" />
-          </span>
-          <span dir="ltr">{request.phone}</span>
-        </a>
-        {request.district?.name && (
-          <p className="mt-3 flex items-center gap-2.5 text-sm text-muted-foreground">
-            <MapPin className="size-4" />
-            {request.district.name}
-          </p>
-        )}
-        {request.agent?.name && (
-          <p className="mt-3 flex items-center gap-2.5 text-sm text-success">
-            <UserCheck className="size-4" />
-            {t.admin.referredByAgent} {request.agent.name}
-          </p>
-        )}
-      </section>
-
-      {(request.plan || request.subscriptionStartDate) && (
-        <section className="rounded-2xl border border-border/60 bg-card p-5 md:p-6">
-          <h2 className="font-heading text-lg font-bold">
-            {t.admin.subscriptionSection}
-          </h2>
-          <dl className="mt-4 grid gap-4 sm:grid-cols-3">
-            {request.plan && (
-              <div>
-                <dt className="label-eyebrow text-muted-foreground">
-                  {t.agent.currentPlan}
-                </dt>
-                <dd className="mt-1.5 text-sm font-semibold">
-                  {request.plan.name}
-                </dd>
+          {canReview && (
+            <AdminCard padding="lg" className="space-y-3">
+              <AdminCardHeader title={t.admin.requestActions} />
+              <div className="flex flex-col gap-2">
+                <Button
+                  className={cn(ADMIN_BUTTON, "h-10 w-full")}
+                  onClick={() => setApproving(true)}
+                >
+                  <Check className="size-4" /> {t.admin.approveRequest}
+                </Button>
+                <Button
+                  variant="outline"
+                  className={cn(ADMIN_BUTTON, "h-10 w-full")}
+                  onClick={() => setRejecting(true)}
+                >
+                  <X className="size-4" /> {t.admin.rejectRequest}
+                </Button>
               </div>
-            )}
-            {request.subscriptionStartDate && (
-              <div>
-                <dt className="label-eyebrow text-muted-foreground">
-                  {t.agent.subscriptionStart}
-                </dt>
-                <dd className="mt-1.5 text-sm font-semibold" dir="ltr">
-                  {new Intl.DateTimeFormat(
-                    lang === "ar" ? "ar-SY" : "en-GB",
-                  ).format(new Date(request.subscriptionStartDate))}
-                </dd>
-              </div>
-            )}
-            {request.subscriptionEndDate && (
-              <div>
-                <dt className="label-eyebrow text-muted-foreground">
-                  {t.agent.subscriptionEnd}
-                </dt>
-                <dd className="mt-1.5 text-sm font-semibold" dir="ltr">
-                  {new Intl.DateTimeFormat(
-                    lang === "ar" ? "ar-SY" : "en-GB",
-                  ).format(new Date(request.subscriptionEndDate))}
-                </dd>
-              </div>
-            )}
-          </dl>
-        </section>
-      )}
-
-      {canReview && (
-        <div className="flex gap-2">
-          <Button onClick={() => setApproving(true)}>
-            <Check className="size-4" /> {t.admin.approveRequest}
-          </Button>
-          <Button variant="outline" onClick={() => setRejecting(true)}>
-            <X className="size-4" /> {t.admin.rejectRequest}
-          </Button>
+            </AdminCard>
+          )}
         </div>
-      )}
+      </div>
 
       <SubscriptionApprovalDialog
         open={approving}

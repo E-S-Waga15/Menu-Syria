@@ -99,7 +99,7 @@ export function DashboardShell({
                       <SidebarMenuButton
                         isActive={isActive}
                         tooltip={item.label}
-                        className="h-10 gap-3 rounded-xl px-3.5 font-semibold data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:shadow-glow"
+                        className="h-10 gap-3 rounded-xl px-3.5 font-semibold data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground"
                         render={<Link href={item.href} />}
                       >
                         <item.icon className="size-4.5" />
@@ -152,7 +152,9 @@ export function DashboardShell({
           </h1>
           {accountMenu ?? <LanguageSwitcher />}
         </header>
-        <div className="flex-1 p-4 md:p-6 lg:p-8">{children}</div>
+        <div className="flex-1 p-4 md:p-6 lg:p-8">
+          <div className="mx-auto w-full max-w-7xl">{children}</div>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
