@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 
 import {
@@ -257,11 +258,7 @@ export function SubscriptionApprovalDialog({
                   {t.admin.subscriptionEndsOn}{" "}
                 </span>
                 <span className="font-semibold text-primary">
-                  {new Intl.DateTimeFormat(lang === "ar" ? "ar-SY" : "en-GB", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  }).format(endDatePreview)}
+                  {formatDate(endDatePreview)}
                 </span>
               </div>
             )}

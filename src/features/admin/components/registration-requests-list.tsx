@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -202,10 +203,7 @@ export function RegistrationRequestsList({
                       <span dir="ltr">{request.phone}</span>
                     </AdminInfoItem>
                     <AdminInfoItem icon={Calendar} label={t.admin.infoDate}>
-                      {new Intl.DateTimeFormat(
-                        lang === "ar" ? "ar-SY" : "en-GB",
-                        { day: "numeric", month: "short", year: "numeric" },
-                      ).format(new Date(request.createdAt))}
+                      {formatDate(request.createdAt)}
                     </AdminInfoItem>
                     {request.district?.name && (
                       <AdminInfoItem icon={MapPin} label={t.admin.infoRegion}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import { SafeImage } from "@/components/shared/safe-image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -49,11 +50,6 @@ export function SubscriptionDetail({
   const days = daysUntil(business.planExpiresAt);
   const expired = days < 0;
   const soon = !expired && days <= 30;
-
-  const dateFormat = new Intl.DateTimeFormat(
-    lang === "ar" ? "ar-SY" : "en-GB",
-    { day: "numeric", month: "long", year: "numeric" },
-  );
 
   // the mock has no start date, so the plan year is inferred from its end
   const start = new Date(business.planExpiresAt);
@@ -153,7 +149,7 @@ export function SubscriptionDetail({
             </dt>
             <dd className="mt-1.5 flex items-center gap-2 text-sm font-semibold">
               <CalendarDays className="size-4 text-muted-foreground" />
-              {dateFormat.format(start)}
+              {formatDate(start)}
             </dd>
           </div>
           <div>
@@ -162,7 +158,7 @@ export function SubscriptionDetail({
             </dt>
             <dd className="mt-1.5 flex items-center gap-2 text-sm font-semibold">
               <CalendarClock className="size-4 text-muted-foreground" />
-              {dateFormat.format(new Date(business.planExpiresAt))}
+              {formatDate(new Date(business.planExpiresAt))}
             </dd>
           </div>
           <div>

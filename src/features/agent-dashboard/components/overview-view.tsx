@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import { Price } from "@/components/shared/price";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
 import { useQuery } from "@tanstack/react-query";
@@ -206,12 +207,7 @@ export function AgentOverviewView() {
     })
     .slice(0, 5);
 
-  const formatJoinDate = (iso: string) =>
-    new Date(iso).toLocaleDateString(lang === "ar" ? "ar-SY" : "en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
+  const formatJoinDate = (iso: string) => formatDate(iso);
 
   const typeBreakdown =
     totalBusinesses > 0

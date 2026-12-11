@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/date";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { useState } from "react";
@@ -48,14 +49,6 @@ export function InvoiceDetail({ id }: { id: string }) {
         ? t.dashboard.paymentStatusPartiallyPaid
         : t.dashboard.paymentStatusUnpaid;
 
-  const dateFormat = new Intl.DateTimeFormat(lang === "ar" ? "ar-SY" : "en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
   const recordPayment = async (amount: number) => {
     try {
       const result = await addInvoicePayment(id, { amount });
@@ -101,7 +94,7 @@ export function InvoiceDetail({ id }: { id: string }) {
                 {fmt(t.dashboard.invoiceNumber, { number: invoice.number })}
               </h1>
               <p className="text-xs text-muted-foreground">
-                {t.dashboard.issuedOn} {dateFormat.format(new Date(invoice.issuedAt))}
+                {t.dashboard.issuedOn} {formatDateTime(new Date(invoice.issuedAt))}
               </p>
             </div>
           </div>
@@ -208,7 +201,7 @@ export function InvoiceDetail({ id }: { id: string }) {
                 className="font-semibold"
               />
               <span className="text-xs text-muted-foreground">
-                {dateFormat.format(new Date(payment.paidAt))}
+                {formatDateTime(new Date(payment.paidAt))}
               </span>
             </li>
           ))}

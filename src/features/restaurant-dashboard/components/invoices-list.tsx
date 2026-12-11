@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import Link from "next/link";
 
 import { useQuery } from "@tanstack/react-query";
@@ -77,12 +78,6 @@ export function InvoicesList() {
     setPage(1);
   };
 
-  const dateFormat = new Intl.DateTimeFormat(lang === "ar" ? "ar-SY" : "en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-
   return (
     <div className="space-y-6">
       <AdminPageHeader title={t.dashboard.invoices} count={total} />
@@ -146,7 +141,7 @@ export function InvoicesList() {
                     <p className="truncate text-xs text-muted-foreground">
                       {invoice.customerName ?? "—"}
                       {" · "}
-                      {dateFormat.format(new Date(invoice.issuedAt))}
+                      {formatDate(new Date(invoice.issuedAt))}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">

@@ -1,7 +1,8 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -14,7 +15,6 @@ import {
   Phone,
   Power,
   RefreshCw,
-  Star,
   Trash2,
   Wallet,
 } from "lucide-react";
@@ -29,11 +29,26 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { SafeImage } from "@/components/shared/safe-image";
+import { Price } from "@/components/shared/price";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
+import {
+  ADMIN_BUTTON,
+  AdminCard,
+  AdminCardActions,
+  AdminCardHeader,
+  AdminIconTile,
+  AdminInfoGrid,
+  AdminInfoItem,
+  AdminStatusBadge,
+  type AdminTone,
+} from "@/features/admin/components/admin-ui";
+import {
+  subscriptionState,
+  type SubscriptionState,
+} from "@/features/admin/lib/business-subscription";
 import { SubscriptionApprovalDialog } from "@/features/admin/components/subscription-approval-dialog";
 import {
   deleteAdminBusiness,
@@ -41,7 +56,6 @@ import {
   renewSubscription,
   updateAdminBusinessStatus,
 } from "@/features/admin/services";
-import { daysUntil } from "@/features/notifications/services";
 import {
   createSubscriptionRequest,
   updateSubscriptionRequestStatus,
@@ -78,7 +92,12 @@ export function AdminBusinessDetail({
   const [confirmToggle, setConfirmToggle] = useState(false);
   const [confirmingRenew, setConfirmingRenew] = useState(false);
   const [renewing, setRenewing] = useState(false);
-  const [changingPlan, setChangingPlan] = useState(false);
+  // `?plan=1` (the "manage plan" shortcut on the businesses list) opens the
+  // plan dialog straight away
+  const searchParams = useSearchParams();
+  const [changingPlan, setChangingPlan] = useState(
+    () => searchParams.get("plan") === "1",
+  );
   const [savingPlanChange, setSavingPlanChange] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -94,18 +113,17 @@ export function AdminBusinessDetail({
     subscriptions.find((subscription) => subscription.status === "active") ??
     subscriptions[0];
 
-  const days = daysUntil(business.planExpiresAt);
-  const expired = days < 0;
+  // where the subscription stands comes from the backend's current
+  // subscription, never from a date inferred on this side
+  const summary = business.subscription ?? null;
+  const { state, days } = subscriptionState(business);
+  const STATE_TONE: Record<SubscriptionState, AdminTone> = {
+    none: "neutral",
+    active: "success",
+    expiring: "warning",
+    expired: "danger",
+  };
   const storefront = `/${business.slug}/menu`;
-
-  const dateFormat = new Intl.DateTimeFormat(
-    lang === "ar" ? "ar-SY" : "en-GB",
-    { day: "numeric", month: "long", year: "numeric" },
-  );
-
-  // the mock carries no start date, so the plan year is inferred from its end
-  const start = new Date(business.planExpiresAt);
-  start.setFullYear(start.getFullYear() - 1);
 
   const toggleAccount = async () => {
     const next = !enabled;
@@ -196,12 +214,13 @@ export function AdminBusinessDetail({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <AdminPageHeader
         title={t.admin.businessDetails}
         action={
           <Button
             variant="outline"
+            className={ADMIN_BUTTON}
             render={<Link href={storefront} target="_blank" />}
           >
             <ExternalLink className="size-4" />
@@ -210,7 +229,7 @@ export function AdminBusinessDetail({
         }
       />
 
-      <section className="rounded-2xl border border-border/60 bg-card p-5 md:p-6">
+      <AdminCard padding="lg">
         <div className="flex flex-wrap items-center gap-4">
           <SafeImage
             unoptimized
@@ -218,7 +237,7 @@ export function AdminBusinessDetail({
             alt=""
             width={72}
             height={72}
-            className="size-16 shrink-0 rounded-2xl object-cover"
+            className="size-16 shrink-0 rounded-2xl border border-border/60 object-cover"
           />
           <div className="min-w-0 flex-1">
             <h2 className="font-heading text-xl font-bold">
@@ -231,124 +250,171 @@ export function AdminBusinessDetail({
                 {lang === "ar" ? "، " : ", "}
                 {regionName}
               </span>
-              <span className="flex items-center gap-1 font-semibold text-foreground">
-                <Star className="size-4 fill-zest text-zest" />
-                {business.rating}
+              <span className="flex items-center gap-1.5">
+                <Phone className="size-4" />
+                <span dir="ltr">{business.phone}</span>
               </span>
             </p>
           </div>
-          <Badge
-            className={cn(
-              "shrink-0",
-              enabled
-                ? "bg-success/10 text-success"
-                : "bg-destructive/10 text-destructive",
+          <div className="flex flex-wrap items-center gap-2">
+            <AdminStatusBadge tone={enabled ? "success" : "danger"} icon={Power}>
+              {enabled ? t.admin.statusActive : t.admin.statusBanned}
+            </AdminStatusBadge>
+            {business.agent && (
+              <AdminStatusBadge tone="primary">
+                {fmt(t.admin.activatedViaAgent, { name: business.agent.name })}
+              </AdminStatusBadge>
             )}
-          >
-            {enabled ? t.admin.statusActive : t.admin.statusBanned}
-          </Badge>
-          <Button
-            variant="outline"
-            className="h-9 border-[1.5px] border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => setConfirmingDelete(true)}
-          >
-            <Trash2 className="size-4" />
-            {t.admin.deleteAccount}
-          </Button>
+          </div>
         </div>
-
-        {business.agent && (
-          <Badge className="mt-4 bg-berry-soft text-berry-soft-foreground">
-            {fmt(t.admin.activatedViaAgent, { name: business.agent.name })}
-          </Badge>
-        )}
 
         {business.description[lang] && (
           <p className="mt-4 border-t border-border/60 pt-4 text-sm leading-relaxed text-muted-foreground">
             {business.description[lang]}
           </p>
         )}
-      </section>
+      </AdminCard>
 
-      <section className="rounded-2xl border border-border/60 bg-card p-5 md:p-6">
-        <h2 className="font-heading text-lg font-bold">
-          {t.admin.subscriptionSection}
-        </h2>
+      <AdminCard padding="lg" className="space-y-5">
+        <AdminCardHeader
+          icon={Wallet}
+          title={t.admin.currentSubscription}
+          action={
+            <AdminStatusBadge tone={STATE_TONE[state]} icon={CalendarClock}>
+              {state === "none"
+                ? t.admin.noSubscription
+                : state === "expired"
+                  ? fmt(t.agent.daysOverdue, { days: Math.abs(days ?? 0) })
+                  : fmt(t.agent.daysLeft, { days: days ?? 0 })}
+            </AdminStatusBadge>
+          }
+        />
 
-        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div>
-            <dt className="label-eyebrow text-muted-foreground">
-              {t.agent.subscriptionStart}
-            </dt>
-            <dd className="mt-1.5 flex items-center gap-2 text-sm font-semibold">
-              <CalendarDays className="size-4 text-muted-foreground" />
-              {dateFormat.format(start)}
-            </dd>
-          </div>
-          <div>
-            <dt className="label-eyebrow text-muted-foreground">
-              {t.agent.subscriptionEnd}
-            </dt>
-            <dd className="mt-1.5 flex items-center gap-2 text-sm font-semibold">
-              <CalendarClock className="size-4 text-muted-foreground" />
-              {dateFormat.format(new Date(business.planExpiresAt))}
-            </dd>
-          </div>
-          <div>
-            <dt className="label-eyebrow text-muted-foreground">
-              {t.agent.currentPlan}
-            </dt>
-            <dd className="mt-1.5 text-sm font-semibold">
-              {currentSubscription?.plan?.name ?? business.planName ?? t.dashboard.defaultPlanName}
-            </dd>
-          </div>
-        </dl>
+        {summary ? (
+          <AdminInfoGrid>
+            <AdminInfoItem icon={Wallet} label={t.admin.infoPlan}>
+              {summary.planName || t.dashboard.defaultPlanName}
+              <span className="ms-1.5 text-xs font-medium text-muted-foreground">
+                {summary.billingCycle === "yearly"
+                  ? t.admin.billingYearly
+                  : t.admin.billingMonthly}
+              </span>
+            </AdminInfoItem>
+            <AdminInfoItem icon={CalendarDays} label={t.admin.infoStart}>
+              <span dir="ltr">{formatDate(summary.startDate)}</span>
+            </AdminInfoItem>
+            <AdminInfoItem icon={CalendarClock} label={t.admin.infoEnd}>
+              <span dir="ltr">{formatDate(summary.endDate)}</span>
+            </AdminInfoItem>
+            <AdminInfoItem icon={Wallet} label={t.admin.infoPaid}>
+              {summary.payment?.isFree || summary.amountPaid === 0 ? (
+                t.admin.freePlan
+              ) : (
+                <Price
+                  amount={summary.amountPaid}
+                  currency={summary.currency}
+                  lang={lang}
+                />
+              )}
+            </AdminInfoItem>
+          </AdminInfoGrid>
+        ) : (
+          <p className="rounded-xl bg-surface-container-low px-4 py-3 text-sm text-muted-foreground">
+            {t.admin.noSubscription}
+          </p>
+        )}
 
-        <p
-          className={cn(
-            "mt-5 rounded-xl border-s-2 px-4 py-3 text-sm font-semibold",
-            expired
-              ? "border-s-destructive bg-destructive/5 text-destructive"
-              : "border-s-success bg-success/5 text-success",
-          )}
-        >
-          {expired
-            ? fmt(t.agent.daysOverdue, { days: Math.abs(days) })
-            : fmt(t.agent.daysLeft, { days })}
-        </p>
-
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+        <AdminCardActions>
           <Button
-            className="h-11 flex-1"
-            onClick={() => setConfirmingRenew(true)}
-            disabled={!expired || !currentSubscription}
-          >
-            <RefreshCw className="size-4" />
-            {t.admin.renewSubscription}
-          </Button>
-          <Button
-            variant="outline"
-            className="h-11 flex-1 border-[1.5px]"
+            className={ADMIN_BUTTON}
             onClick={() => setChangingPlan(true)}
-            disabled={!currentSubscription}
           >
             <Wallet className="size-4" />
             {t.admin.upgradePlan}
           </Button>
-        </div>
-        {!expired && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {t.admin.renewNotAllowedHint}
-          </p>
-        )}
-      </section>
+          <Button
+            variant="outline"
+            className={ADMIN_BUTTON}
+            onClick={() => setConfirmingRenew(true)}
+            disabled={state !== "expired" || !currentSubscription}
+          >
+            <RefreshCw className="size-4" />
+            {t.admin.renewSubscription}
+          </Button>
+          {state !== "expired" && state !== "none" && (
+            <p className="basis-full text-xs text-muted-foreground">
+              {t.admin.renewNotAllowedHint}
+            </p>
+          )}
+        </AdminCardActions>
+      </AdminCard>
 
-      <section className="rounded-2xl border border-border/60 bg-card p-5 md:p-6">
-        <h2 className="flex items-center gap-2 font-heading text-lg font-bold">
-          <MessageCircle className="size-4.5 text-muted-foreground" />
-          {t.dashboard.whatsappOrders}
-        </h2>
-        <p className="mt-3 flex items-baseline gap-2">
+      {subscriptions.length > 0 && (
+        <AdminCard padding="lg" className="space-y-4">
+          <AdminCardHeader
+            icon={CalendarDays}
+            title={t.admin.subscriptionHistory}
+          />
+          <ul className="space-y-2.5">
+            {subscriptions.map((subscription) => {
+              const tone: AdminTone =
+                subscription.status === "active"
+                  ? "success"
+                  : subscription.status === "expired"
+                    ? "danger"
+                    : "neutral";
+              const label =
+                subscription.status === "active"
+                  ? t.admin.statusActive
+                  : subscription.status === "expired"
+                    ? t.admin.statusExpired
+                    : subscription.status === "pending"
+                      ? t.admin.statusPending
+                      : t.admin.subscriptionCancelled;
+              const payment = subscription.payment;
+              return (
+                <li
+                  key={subscription.id}
+                  className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-surface-container-low px-4 py-3 text-sm"
+                >
+                  <span className="min-w-0 flex-1 font-semibold">
+                    {subscription.plan?.name ?? t.dashboard.defaultPlanName}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="flex items-center gap-1.5 text-muted-foreground"
+                  >
+                    {formatDate(subscription.startDate)}
+                    <span aria-hidden>→</span>
+                    {formatDate(subscription.endDate)}
+                  </span>
+                  {payment && (
+                    <span className="font-semibold">
+                      {payment.isFree ? (
+                        t.admin.freePlan
+                      ) : (
+                        <Price
+                          amount={payment.amount}
+                          currency={payment.currency}
+                          lang={lang}
+                        />
+                      )}
+                    </span>
+                  )}
+                  <AdminStatusBadge tone={tone}>{label}</AdminStatusBadge>
+                </li>
+              );
+            })}
+          </ul>
+        </AdminCard>
+      )}
+
+      <AdminCard padding="lg" className="space-y-4">
+        <AdminCardHeader
+          icon={MessageCircle}
+          title={t.dashboard.whatsappOrders}
+        />
+        <p className="flex items-baseline gap-2">
           <span className="text-3xl font-bold text-primary">
             {(business.whatsappOrdersCount ?? 0).toLocaleString("en-US")}
           </span>
@@ -356,38 +422,48 @@ export function AdminBusinessDetail({
             {t.admin.whatsappOrdersCountLabel}
           </span>
         </p>
-      </section>
+      </AdminCard>
 
-      <section className="rounded-2xl border border-border/60 bg-card p-5 md:p-6">
-        <h2 className="font-heading text-lg font-bold">
-          {t.admin.ownerContact}
-        </h2>
+      <AdminCard padding="lg" className="space-y-4">
+        <AdminCardHeader icon={Power} title={t.admin.accountSection} />
         <a
           href={`tel:${business.phone.replace(/\s/g, "")}`}
-          className="mt-3 flex items-center gap-2.5 text-base font-semibold transition-colors hover:text-primary"
+          className="flex w-fit items-center gap-2.5 text-base font-semibold transition-colors hover:text-primary"
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ffd9de] text-[#90003b]">
-            <Phone className="size-4" />
-          </span>
+          <AdminIconTile icon={Phone} size="sm" />
           <span dir="ltr">{business.phone}</span>
         </a>
-
-        <div className="mt-6 border-t border-border/60 pt-5">
+        <AdminCardActions>
           <Button
             variant={enabled ? "outline" : "default"}
             className={cn(
-              "h-11",
+              ADMIN_BUTTON,
               enabled &&
-              "border-[1.5px] border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive",
+                "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive",
             )}
             onClick={() => setConfirmToggle(true)}
             disabled={savingStatus}
           >
-            {savingStatus ? <Spinner size="xs" tone="current" /> : <Power className="size-4" />}
+            {savingStatus ? (
+              <Spinner size="xs" tone="current" />
+            ) : (
+              <Power className="size-4" />
+            )}
             {enabled ? t.admin.disableAccount : t.admin.enableAccount}
           </Button>
-        </div>
-      </section>
+          <Button
+            variant="outline"
+            className={cn(
+              ADMIN_BUTTON,
+              "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive",
+            )}
+            onClick={() => setConfirmingDelete(true)}
+          >
+            <Trash2 className="size-4" />
+            {t.admin.deleteAccount}
+          </Button>
+        </AdminCardActions>
+      </AdminCard>
 
       <AlertDialog
         open={confirmToggle}

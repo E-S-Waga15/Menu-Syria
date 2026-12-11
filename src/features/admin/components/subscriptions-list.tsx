@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import { useQuery } from "@tanstack/react-query";
 
 import { CalendarClock, CreditCard } from "lucide-react";
@@ -98,11 +99,6 @@ function SubscriptionSection({
   const rows = data?.items ?? [];
   const totalPages = data?.meta.totalPages ?? 1;
 
-  const dateFormat = new Intl.DateTimeFormat(
-    lang === "ar" ? "ar-SY" : "en-GB",
-    { day: "numeric", month: "short", year: "numeric" },
-  );
-
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -176,9 +172,9 @@ function SubscriptionSection({
                       label={t.admin.subscriptionPeriod}
                     >
                       <span dir="ltr">
-                        {dateFormat.format(new Date(row.startDate))}
+                        {formatDate(new Date(row.startDate))}
                         {" – "}
-                        {dateFormat.format(new Date(row.endDate))}
+                        {formatDate(new Date(row.endDate))}
                       </span>
                     </AdminInfoItem>
                     <AdminInfoItem label={t.admin.subscriptionCycle}>

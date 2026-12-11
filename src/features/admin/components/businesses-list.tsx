@@ -14,11 +14,12 @@ import {
 
 import {
   CalendarClock,
+  CalendarDays,
   ExternalLink,
   Eye,
   MapPin,
   Power,
-  RefreshCw,
+  Store,
   Trash2,
   Wallet,
 } from "lucide-react";
@@ -33,13 +34,28 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/shared/pagination";
+import { Price } from "@/components/shared/price";
 import { AdminFilterBar } from "@/features/admin/components/admin-filter-bar";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
+import {
+  ADMIN_BUTTON,
+  AdminCard,
+  AdminCardActions,
+  AdminEmptyState,
+  AdminInfoGrid,
+  AdminInfoItem,
+  AdminStatusBadge,
+  type AdminTone,
+} from "@/features/admin/components/admin-ui";
 import { RowActions, type RowAction } from "@/components/shared/row-actions";
 import { AdminSelect } from "@/features/admin/components/admin-select";
 import { AdminViewToggle } from "@/features/admin/components/admin-view-toggle";
+import {
+  subscriptionState,
+  type SubscriptionState,
+} from "@/features/admin/lib/business-subscription";
 import {
   deleteAdminBusiness,
   getAdminRestaurants,
@@ -47,10 +63,10 @@ import {
   updateAdminBusinessStatus,
   type AdminPaginatedResult,
 } from "@/features/admin/services";
-import { daysUntil } from "@/features/notifications/services";
 import { fmt, useI18n } from "@/i18n/client";
 import { ApiError } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/query-keys";
+import { formatDate } from "@/lib/date";
 import {
   governorateIdFromSlug,
   governorateSlugFromId,
@@ -103,6 +119,22 @@ export function AdminBusinessesList({
     setGovSlug(id === ALL ? ALL : governorateSlugFromId(id, governorates, lang) || ALL);
   const setRegionId = (id: string) =>
     setRegionSlug(id === ALL ? ALL : regionSlugFromId(id, regions, lang) || ALL);
+  const [statusParam, setStatusParam] = useFilterParam("status");
+  const [subParam, setSubParam] = useFilterParam("sub");
+  const accountStatus: "active" | "inactive" | typeof ALL =
+    statusParam === "active"
+      ? "active"
+      : statusParam === "inactive"
+        ? "inactive"
+        : ALL;
+  const subscriptionFilter: "active" | "expiring" | "expired" | typeof ALL =
+    subParam === "active"
+      ? "active"
+      : subParam === "expiring"
+        ? "expiring"
+        : subParam === "expired"
+          ? "expired"
+          : ALL;
   const [pendingToggle, setPendingToggle] = useState<Business | null>(null);
   const [isTogglingAccount, setIsTogglingAccount] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Business | null>(null);
@@ -118,12 +150,20 @@ export function AdminBusinessesList({
     q: query.trim() || undefined,
     governorateId: governorateId === ALL ? undefined : governorateId,
     regionId: regionId === ALL ? undefined : regionId,
+    status: accountStatus === ALL ? undefined : accountStatus,
+    subscription: subscriptionFilter === ALL ? undefined : subscriptionFilter,
   };
   const queryKey =
     kind === "restaurant"
       ? queryKeys.admin.restaurants(listQuery)
       : queryKeys.admin.stores(listQuery);
-  const isInitial = page === 1 && !listQuery.q && !listQuery.governorateId && !listQuery.regionId;
+  const isInitial =
+    page === 1 &&
+    !listQuery.q &&
+    !listQuery.governorateId &&
+    !listQuery.regionId &&
+    !listQuery.status &&
+    !listQuery.subscription;
   const { data } = useQuery({
     queryKey,
     queryFn: () => fetchPage(listQuery),
@@ -131,12 +171,18 @@ export function AdminBusinessesList({
   });
 
   const hasFilters =
-    query.trim() !== "" || governorateId !== ALL || regionId !== ALL;
+    query.trim() !== "" ||
+    governorateId !== ALL ||
+    regionId !== ALL ||
+    accountStatus !== ALL ||
+    subscriptionFilter !== ALL;
 
   const clear = () => {
     setQuery("");
     setGovernorateId(ALL);
     setRegionId(ALL);
+    setStatusParam(ALL);
+    setSubParam(ALL);
     setPage(1);
   };
 
@@ -155,6 +201,14 @@ export function AdminBusinessesList({
     setRegionId(value);
     setPage(1);
   };
+  const onStatusChange = (value: string) => {
+    setStatusParam(value);
+    setPage(1);
+  };
+  const onSubscriptionChange = (value: string) => {
+    setSubParam(value);
+    setPage(1);
+  };
 
   // regions narrow to the picked governorate
   const regionChoices = useMemo(
@@ -165,12 +219,7 @@ export function AdminBusinessesList({
     [regions, governorateId],
   );
 
-  // sorted by urgency within the current page only — the server doesn't take
-  // a `sort` param yet, so this can't reach across pages the way the old
-  // full-list client sort could
-  const rows = (data?.items ?? [])
-    .map((business) => ({ business, days: daysUntil(business.planExpiresAt) }))
-    .sort((a, b) => a.days - b.days);
+  const rows = data?.items ?? [];
   const totalPages = data?.meta.totalPages ?? 1;
   const total = data?.meta.total ?? 0;
 
@@ -227,22 +276,14 @@ export function AdminBusinessesList({
     {
       label: t.admin.openStorefront,
       icon: ExternalLink,
-      render: (
-        <Link
-          href={`/${business.slug}/menu`}
-          target="_blank"
-        />
-      ),
-    },
-    {
-      label: t.admin.renewSubscription,
-      icon: RefreshCw,
-      onSelect: () => toast.success(t.admin.renewDone),
+      render: <Link href={`/${business.slug}/menu`} target="_blank" />,
     },
     {
       label: t.admin.changePlan,
       icon: Wallet,
-      render: <Link href={`${base}/${adminBusinessBase}/${business.id}`} />,
+      render: (
+        <Link href={`${base}/${adminBusinessBase}/${business.id}?plan=1`} />
+      ),
     },
     {
       label:
@@ -261,27 +302,87 @@ export function AdminBusinessesList({
     },
   ];
 
-  const expiry = (days: number) => {
-    const expired = days < 0;
-    const soon = !expired && days <= 30;
+  const STATE_TONE: Record<SubscriptionState, AdminTone> = {
+    none: "neutral",
+    active: "success",
+    expiring: "warning",
+    expired: "danger",
+  };
+
+  /** the badges every business shows: where the subscription stands (with
+   * the days left) and — only when it is switched off — the account state */
+  const statusBadges = (business: Business) => {
+    const { state, days } = subscriptionState(business);
     return (
-      <span
-        className={cn(
-          "flex items-center gap-1.5 text-xs font-semibold",
-          expired
-            ? "text-destructive"
-            : soon
-              ? "text-zest-soft-foreground"
-              : "text-muted-foreground",
+      <>
+        {business.status !== "active" && (
+          <AdminStatusBadge tone="danger" icon={Power}>
+            {t.admin.statusBanned}
+          </AdminStatusBadge>
         )}
-      >
-        <CalendarClock className="size-3.5 shrink-0" />
-        {expired
-          ? fmt(t.agent.daysOverdue, { days: Math.abs(days) })
-          : fmt(t.agent.daysLeft, { days })}
-      </span>
+        <AdminStatusBadge tone={STATE_TONE[state]} icon={CalendarClock}>
+          {state === "active" || state === "expiring"
+            ? fmt(t.agent.daysLeft, { days: days ?? 0 })
+            : state === "expired"
+              ? fmt(t.agent.daysOverdue, { days: Math.abs(days ?? 0) })
+              : t.admin.noSubscription}
+        </AdminStatusBadge>
+      </>
     );
   };
+
+  const cycleLabel = (cycle: "monthly" | "yearly") =>
+    cycle === "yearly" ? t.admin.billingYearly : t.admin.billingMonthly;
+
+  const subscriptionItems = (business: Business) => {
+    const subscription = business.subscription;
+    if (!subscription) {
+      return (
+        <AdminInfoItem
+          icon={Wallet}
+          label={t.admin.infoPlan}
+          className="sm:col-span-2 lg:col-span-4"
+        >
+          {t.admin.noSubscription}
+        </AdminInfoItem>
+      );
+    }
+    const free = subscription.payment?.isFree ?? subscription.amountPaid === 0;
+    return (
+      <>
+        <AdminInfoItem icon={Wallet} label={t.admin.infoPlan}>
+          {subscription.planName || "—"}
+          <span className="ms-1.5 text-xs font-medium text-muted-foreground">
+            {cycleLabel(subscription.billingCycle)}
+          </span>
+        </AdminInfoItem>
+        <AdminInfoItem icon={CalendarDays} label={t.admin.infoStart}>
+          <span dir="ltr">{formatDate(subscription.startDate)}</span>
+        </AdminInfoItem>
+        <AdminInfoItem icon={CalendarClock} label={t.admin.infoEnd}>
+          <span dir="ltr">{formatDate(subscription.endDate)}</span>
+        </AdminInfoItem>
+        <AdminInfoItem icon={Wallet} label={t.admin.infoPaid}>
+          {free ? (
+            t.admin.freePlan
+          ) : (
+            <Price
+              amount={subscription.amountPaid}
+              currency={subscription.currency}
+              lang={lang}
+            />
+          )}
+        </AdminInfoItem>
+      </>
+    );
+  };
+
+  const segments: { value: string; label: string }[] = [
+    { value: ALL, label: t.admin.subFilterAll },
+    { value: "active", label: t.admin.subFilterActive },
+    { value: "expiring", label: t.admin.subFilterExpiring },
+    { value: "expired", label: t.admin.subFilterExpired },
+  ];
 
   return (
     <div className="space-y-5">
@@ -291,6 +392,33 @@ export function AdminBusinessesList({
         action={<AdminViewToggle view={view} onChange={setView} />}
       />
 
+      <div
+        role="tablist"
+        aria-label={t.admin.subscriptionSection}
+        className="flex flex-wrap gap-2"
+      >
+        {segments.map((segment) => {
+          const selected = subscriptionFilter === segment.value;
+          return (
+            <button
+              key={segment.value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => onSubscriptionChange(segment.value)}
+              className={cn(
+                "h-9 rounded-full border px-4 text-sm font-semibold transition-colors",
+                selected
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border/70 bg-card text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+              )}
+            >
+              {segment.label}
+            </button>
+          );
+        })}
+      </div>
+
       <AdminFilterBar
         query={query}
         onQueryChange={onQueryChange}
@@ -298,6 +426,16 @@ export function AdminBusinessesList({
         hasFilters={hasFilters}
         onClear={clear}
       >
+        <AdminSelect
+          value={accountStatus}
+          onChange={onStatusChange}
+          label={t.admin.filterByStatus}
+          items={{
+            [ALL]: t.admin.allStatuses,
+            active: t.admin.statusActive,
+            inactive: t.admin.statusBanned,
+          }}
+        />
         <AdminSelect
           value={governorateId}
           onChange={onGovernorateChange}
@@ -322,138 +460,108 @@ export function AdminBusinessesList({
         />
       </AdminFilterBar>
 
-      <p
-        className="text-sm font-semibold text-muted-foreground"
-        aria-live="polite"
-      >
-        {total}
-      </p>
-
       {rows.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border p-14 text-center text-sm text-muted-foreground">
-          {t.admin.noResults}
-        </p>
+        <AdminEmptyState icon={Store} title={t.admin.noResults} />
       ) : view === "grid" ? (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {rows.map(({ business, days }) => (
-            <li
-              key={business.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-card transition-colors duration-200 hover:border-primary/35"
-            >
-              {/* a fixed band rather than a 16/9 ratio: at four columns the
-                  ratio grew the card with the viewport, and the console is a
-                  directory to scan, not a gallery to browse */}
-              <div className="relative h-28">
-                <Link
-                  href={`${base}/${adminBusinessBase}/${business.id}`}
-                  className="absolute inset-0"
-                  aria-label={business.name[lang]}
-                >
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {rows.map((business) => (
+            <li key={business.id}>
+              <AdminCard padding="sm" className="flex h-full flex-col gap-3">
+                <div className="flex items-start gap-3">
                   <SafeImage
-                    // only the logo fallback is exempt from compression —
-                    // a real cover photo still goes through the optimizer
-                    unoptimized={!business.coverImages[0]}
-                    src={business.coverImages[0] ?? business.logoUrl}
+                    unoptimized
+                    src={business.logoUrl}
                     alt=""
-                    fill
-                    sizes="(max-width: 640px) 100vw, 25vw"
-                    className="object-cover"
+                    width={48}
+                    height={48}
+                    className="size-12 shrink-0 rounded-xl border border-border/60 object-cover"
                   />
-                </Link>
-
-                {/* on the photo, not under it: the menu is a per-card control
-                    and the corner is where a card's own affordances live. Glass
-                    rather than solid so it sits on any cover without becoming a
-                    second focal point. */}
-                <div className="absolute end-2 top-2">
-                  <RowActions
-                    actions={actionsFor(business)}
-                    triggerClassName="size-7 bg-white/80 text-foreground backdrop-blur hover:bg-white dark:bg-black/55 dark:text-white dark:hover:bg-black/75"
-                  />
-                </div>
-              </div>
-
-              {/* the mark sits in the content row rather than absolutely on the
-                  cover, so the name can sit beside it instead of below — which
-                  is what keeps the white half of the card short. -mt-1 lifts
-                  just its top edge over the photo. */}
-              <div className="flex flex-1 items-start gap-2 px-2.5 pt-1.5 pb-2.5">
-                <SafeImage
-                  unoptimized
-                  src={business.logoUrl}
-                  alt=""
-                  width={40}
-                  height={40}
-                  className="relative -mt-5 size-10 shrink-0 rounded-lg border-2 border-card object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <Link
-                    href={`${base}/${adminBusinessBase}/${business.id}`}
-                    className="block truncate text-sm font-bold group-hover:text-primary"
-                  >
-                    {business.name[lang]}
-                  </Link>
-                  {/* both halves carry an icon, so the pair reads as one line
-                      of metadata rather than a label and a stray badge */}
-                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                    <span className="flex min-w-0 items-center gap-1">
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`${base}/${adminBusinessBase}/${business.id}`}
+                      className="block truncate text-sm font-bold hover:text-primary"
+                    >
+                      {business.name[lang]}
+                    </Link>
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
                       <MapPin className="size-3 shrink-0" />
                       <span className="truncate">
                         {governorateName(business.governorateId)}
                       </span>
-                    </span>
-                    <span aria-hidden className="text-border">
-                      •
-                    </span>
-                    {expiry(days)}
-                  </p>
+                    </p>
+                  </div>
+                  <RowActions actions={actionsFor(business)} />
                 </div>
-              </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {statusBadges(business)}
+                </div>
+                <AdminInfoGrid className="sm:grid-cols-2 lg:grid-cols-2">
+                  {subscriptionItems(business)}
+                </AdminInfoGrid>
+              </AdminCard>
             </li>
           ))}
         </ul>
       ) : (
-        <ul className="space-y-2.5">
-          {rows.map(({ business, days }) => (
-            <li
-              key={business.id}
-              className="flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card p-3.5"
-            >
-              <SafeImage
-                unoptimized
-                src={business.logoUrl}
-                alt=""
-                width={48}
-                height={48}
-                className="size-12 shrink-0 rounded-xl object-cover"
-              />
+        <ul className="space-y-3">
+          {rows.map((business) => (
+            <li key={business.id}>
+              <AdminCard className="space-y-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <SafeImage
+                    unoptimized
+                    src={business.logoUrl}
+                    alt=""
+                    width={48}
+                    height={48}
+                    className="size-12 shrink-0 rounded-xl border border-border/60 object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`${base}/${adminBusinessBase}/${business.id}`}
+                      className="block truncate text-base font-bold hover:text-primary"
+                    >
+                      {business.name[lang]}
+                    </Link>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="size-3 shrink-0" />
+                      {governorateName(business.governorateId)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {statusBadges(business)}
+                  </div>
+                </div>
 
-              <div className="min-w-0 flex-1">
-                <Link
-                  href={`${base}/${adminBusinessBase}/${business.id}`}
-                  className="block truncate text-sm font-bold hover:text-primary"
-                >
-                  {business.name[lang]}
-                </Link>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {governorateName(business.governorateId)}
-                </p>
-              </div>
+                <AdminInfoGrid>{subscriptionItems(business)}</AdminInfoGrid>
 
-              <div className="shrink-0">{expiry(days)}</div>
-
-              <Badge
-                className={cn(
-                  "shrink-0",
-                  days < 0
-                    ? "bg-destructive/10 text-destructive"
-                    : "bg-success/10 text-success",
-                )}
-              >
-                {days < 0 ? t.admin.statusExpired : t.admin.statusActive}
-              </Badge>
-
-              <RowActions actions={actionsFor(business)} />
+                <AdminCardActions>
+                  <Button
+                    variant="outline"
+                    className={ADMIN_BUTTON}
+                    render={
+                      <Link href={`${base}/${adminBusinessBase}/${business.id}`} />
+                    }
+                  >
+                    <Eye className="size-4" />
+                    {t.admin.viewProfile}
+                  </Button>
+                  <Button
+                    className={ADMIN_BUTTON}
+                    render={
+                      <Link
+                        href={`${base}/${adminBusinessBase}/${business.id}?plan=1`}
+                      />
+                    }
+                  >
+                    <Wallet className="size-4" />
+                    {t.admin.manageSubscription}
+                  </Button>
+                  <span className="ms-auto">
+                    <RowActions actions={actionsFor(business)} />
+                  </span>
+                </AdminCardActions>
+              </AdminCard>
             </li>
           ))}
         </ul>

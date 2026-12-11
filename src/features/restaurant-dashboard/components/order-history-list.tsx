@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/date";
 import { resolveCurrency } from "@/lib/currency";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, CircleCheck, Printer, RotateCcw } from "lucide-react";
@@ -103,13 +104,6 @@ export function OrderHistoryList() {
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
 
-  const dateFormat = new Intl.DateTimeFormat(lang === "ar" ? "ar-SY" : "en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
   return (
     <div className="space-y-4">
       <AdminFilterBar
@@ -158,7 +152,7 @@ export function OrderHistoryList() {
                   <p className="truncate text-xs text-muted-foreground">
                     {order.customerName ?? "—"}
                     {" · "}
-                    <span dir="ltr">{dateFormat.format(new Date(order.createdAt))}</span>
+                    <span dir="ltr">{formatDateTime(new Date(order.createdAt))}</span>
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate, formatDateTime } from "@/lib/date";
 import { useSyncExternalStore } from "react";
 
 import {
@@ -47,10 +48,7 @@ export function formatAbsoluteDate(
 ): string {
   const date = parseNotificationDate(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(lang, {
-    dateStyle: "medium",
-    ...(withTime ? { timeStyle: "short" } : {}),
-  }).format(date);
+  return withTime ? formatDateTime(date) : formatDate(date);
 }
 
 // One shared 30s ticker for every mounted <RelativeTime>, instead of a timer

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import { useMemo, useState } from "react";
 
 import {
@@ -132,15 +133,6 @@ export function AdminUsersList({
 
   const governorateName = (id?: string) =>
     governorates.find((g) => g.id === id)?.name[lang] ?? "";
-
-  const dateFormat = new Intl.DateTimeFormat(
-    lang === "ar" ? "ar-SY" : "en-GB",
-    {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    },
-  );
 
   const applyStatusChange = async () => {
     if (!pendingChange) return;
@@ -291,7 +283,7 @@ export function AdminUsersList({
               {/* bordered footer row */}
               <div className="mt-3 flex items-center gap-1.5 border-t border-border/60 pt-3 text-xs text-muted-foreground">
                 <CalendarDays className="size-3.5" />
-                {t.admin.joinedOn} {dateFormat.format(new Date(user.joinedAt))}
+                {t.admin.joinedOn} {formatDate(new Date(user.joinedAt))}
               </div>
              </AdminCard>
             </li>

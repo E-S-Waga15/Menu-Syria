@@ -147,6 +147,10 @@ export interface Business {
   /** the active plan's display name (e.g. "Premium") — absent falls back
    * to a generic label instead of a hardcoded one. */
   planName?: string;
+  /** the business's current subscription as the admin console reads it —
+   * the active one, else the newest. `null` when it never had one. Only on
+   * the admin list/detail reads. */
+  subscription?: BusinessSubscriptionSummary | null;
   /** the Menu Syria agent who onboarded this business, if any — present
    * only on the owner's own `/me/restaurant`/`/me/store` read, never on
    * public storefront reads. Absent/`null` means the business signed up
@@ -483,6 +487,26 @@ export interface OrderLine {
    * which is one note for the whole order. Not live on the backend yet, see
    * update-backend-orders.md §2. */
   notes?: string;
+}
+
+export interface BusinessSubscriptionSummary {
+  id: string;
+  planId: string;
+  planName: string;
+  billingCycle: "monthly" | "yearly";
+  status: "active" | "expired" | "cancelled" | "pending";
+  currency: CurrencyCode;
+  amountPaid: number;
+  startDate: string;
+  endDate: string;
+  daysRemaining: number;
+  payment?: {
+    status: "paid" | "pending" | "cancelled";
+    isFree: boolean;
+    amount: number;
+    currency: CurrencyCode;
+    paidAt: string | null;
+  };
 }
 
 export interface Order {

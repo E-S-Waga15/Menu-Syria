@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -150,11 +151,7 @@ export function RegistrationRequestDetail({
 
   const TypeIcon = TYPE_ICON[request.type] ?? User;
 
-  const dateFmt = (iso: string, long = false) =>
-    new Intl.DateTimeFormat(
-      lang === "ar" ? "ar-SY" : "en-GB",
-      long ? { day: "numeric", month: "long", year: "numeric" } : undefined,
-    ).format(new Date(iso));
+  const dateFmt = (iso: string) => formatDate(iso);
 
   return (
     <div className="space-y-6">
@@ -187,7 +184,7 @@ export function RegistrationRequestDetail({
                   <span className="flex items-center gap-1.5">
                     <Calendar className="size-3.5" />
                     {fmt(t.admin.submittedOn, {
-                      date: dateFmt(request.createdAt, true),
+                      date: dateFmt(request.createdAt),
                     })}
                   </span>
                 </p>

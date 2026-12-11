@@ -306,6 +306,11 @@ export interface AdminListQuery {
   q?: string;
   governorateId?: string;
   regionId?: string;
+  /** businesses only — account status */
+  status?: "active" | "inactive";
+  /** businesses only — where the subscription stands: running, ending
+   * within 30 days, or no running subscription */
+  subscription?: "active" | "expiring" | "expired";
 }
 
 export interface AdminPaginatedResult<T> {
@@ -333,6 +338,8 @@ function adminListSearchParams(query: AdminListQuery, defaultLimit: number) {
   if (query.q) params.set("q", query.q);
   if (query.governorateId) params.set("governorateId", query.governorateId);
   if (query.regionId) params.set("regionId", query.regionId);
+  if (query.status) params.set("status", query.status);
+  if (query.subscription) params.set("subscription", query.subscription);
   return params.toString();
 }
 

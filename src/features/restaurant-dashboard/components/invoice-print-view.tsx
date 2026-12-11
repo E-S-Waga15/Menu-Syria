@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/date";
 import { useEffect } from "react";
 
 import { useQuery } from "@tanstack/react-query";
@@ -52,14 +53,6 @@ export function InvoicePrintView({ id }: { id: string }) {
     );
   }
 
-  const dateFormat = new Intl.DateTimeFormat(lang === "ar" ? "ar-SY" : "en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
   return (
     <div className="min-h-dvh bg-surface-container-low py-6 print:bg-white print:py-0">
       <style>{`
@@ -79,7 +72,7 @@ export function InvoicePrintView({ id }: { id: string }) {
 
         <div className="flex justify-between">
           <span>#{invoice.number}</span>
-          <span dir="ltr">{dateFormat.format(new Date(invoice.issuedAt))}</span>
+          <span dir="ltr">{formatDateTime(new Date(invoice.issuedAt))}</span>
         </div>
         {(invoice.customerName || invoice.customerPhone) && (
           <p className="mt-1">

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/date";
 import { useState } from "react";
 
 import {
@@ -74,7 +75,7 @@ export function SubscriptionRequestsList({
 }: {
     initialRequests: SubscriptionRequest[];
 }) {
-    const { t, lang } = useI18n();
+    const { t } = useI18n();
     const [requests, setRequests] = useState(initialRequests);
     const [approving, setApproving] = useState<SubscriptionRequest | null>(null);
     const [savingApprove, setSavingApprove] = useState(false);
@@ -132,11 +133,6 @@ export function SubscriptionRequestsList({
         }
     };
 
-    const dateFormat = new Intl.DateTimeFormat(
-        lang === "ar" ? "ar-SY" : "en-GB",
-        { day: "numeric", month: "short", year: "numeric" },
-    );
-
     return (
         <div className="space-y-6">
             <AdminPageHeader
@@ -193,7 +189,7 @@ export function SubscriptionRequestsList({
                                         icon={Calendar}
                                         label={t.admin.infoDate}
                                     >
-                                        {dateFormat.format(
+                                        {formatDate(
                                             new Date(request.createdAt),
                                         )}
                                     </AdminInfoItem>
