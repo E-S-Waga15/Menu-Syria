@@ -69,6 +69,20 @@ export interface SubscriptionDurationInput {
   endDate?: string;
 }
 
+/**
+ * The customer-side payment of a subscription, derived by the backend: an
+ * admin-accepted subscription is always paid, with the plan's price (0 and
+ * `isFree` for a free plan). `pending`/`cancelled` only exist on legacy rows.
+ * This is NOT the agent's dues ledger (`agentPaymentStatus`).
+ */
+export interface SubscriptionPayment {
+  status: "paid" | "pending" | "cancelled";
+  isFree: boolean;
+  amount: number;
+  currency: CurrencyCode;
+  paidAt: string | null;
+}
+
 export interface BusinessSubscription {
   id: string;
   businessId: string;
@@ -76,6 +90,7 @@ export interface BusinessSubscription {
   startDate: string;
   endDate: string;
   status: string;
+  payment?: SubscriptionPayment;
   plan?: { id: string; name: string; durationDays: number };
 }
 
@@ -103,6 +118,9 @@ export interface AdminSubscriptionRow {
   agent: { id: string; name: string } | null;
   agentPaymentStatus: AgentPaymentStatus | null;
   agentPaidAt: string | null;
+  /** the source of truth for what the customer paid — read this, not
+   * `paymentStatus`/`paidAt` below, which only remain for compatibility */
+  payment: SubscriptionPayment;
   paymentStatus: PlatformPaymentStatus | null;
   paidAt: string | null;
 }
@@ -538,21 +556,6 @@ export async function getAdminSubscriptionsList(
   params.set("limit", String(query.limit ?? 24));
   return apiFetch(`/admin/subscriptions?${params.toString()}`, {
     headers: authHeaders(auth),
-  });
-}
-
-/** Marks a platform (non-agent) subscription's payment as collected —
- * agent-linked subscriptions keep tracking `agentPaymentStatus` the way
- * they already did, this is only for the `kind: "platform"` half. */
-export async function markSubscriptionPaid(
-  subscriptionId: string,
-  paidAt: string,
-  auth: AdminAuth = {},
-): Promise<{ message?: string }> {
-  return apiFetch(`/subscriptions/${subscriptionId}`, {
-    method: "PATCH",
-    headers: authHeaders(auth),
-    body: { paymentStatus: "paid", paidAt },
   });
 }
 

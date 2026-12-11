@@ -1,38 +1,35 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
-import { CalendarClock, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/shared/pagination";
 import { AdminPageHeader } from "@/features/admin/components/admin-page-header";
 import { AdminSelect } from "@/features/admin/components/admin-select";
 import {
   getAdminSubscriptionsList,
-  markSubscriptionPaid,
-  type AdminSubscriptionRow,
   type AdminSubscriptionStatus,
   type AdminSubscriptionsPage,
 } from "@/features/admin/services";
 import { Price } from "@/components/shared/price";
 import { fmt, useI18n } from "@/i18n/client";
-import { ApiError } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/query-keys";
-import { toast } from "@/lib/toast";
 import { useFilterParam, usePageParam } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 
 const ALL = "all";
-const todayIso = () => new Date().toISOString().slice(0, 10);
 
 /**
  * Every real subscription record — not a business re-read — split into the
  * two halves the backend itself tracks separately: sold through an agent
- * (their own commission/payment status) versus platform-direct (our own
- * payment status). Each half is its own paginated, server-filtered query.
+ * (their own commission/payment status) versus platform-direct. Each half is
+ * its own paginated, server-filtered query.
+ *
+ * A subscription only exists once an admin accepted it, and accepting means
+ * the customer already paid — so every row shows what was paid (or "free")
+ * from `payment`; there is no "confirm payment" step any more.
  */
 export function AdminSubscriptionsList({
   initialAgent,
@@ -70,7 +67,6 @@ function SubscriptionSection({
   initialData: AdminSubscriptionsPage;
 }) {
   const { t, lang } = useI18n();
-  const queryClient = useQueryClient();
   // one section's filters don't collide with the other's — each key is
   // prefixed by `kind` so both halves keep independent state in the URL
   const [status, setStatus] = useFilterParam(`${kind}Status`, "active") as [
@@ -78,7 +74,6 @@ function SubscriptionSection({
     (value: AdminSubscriptionStatus | typeof ALL) => void,
   ];
   const [page, setPage] = usePageParam(`${kind}Page`);
-  const [markingPaidId, setMarkingPaidId] = useState<string | null>(null);
 
   const queryKey = queryKeys.admin.subscriptions(kind, status, page);
   const isInitial = status === "active" && page === 1;
@@ -101,19 +96,6 @@ function SubscriptionSection({
     { day: "numeric", month: "short", year: "numeric" },
   );
 
-  const markPaid = async (row: AdminSubscriptionRow) => {
-    setMarkingPaidId(row.id);
-    try {
-      const result = await markSubscriptionPaid(row.id, todayIso());
-      toast.success(result?.message ?? t.admin.subscriptionMarkedPaid);
-      await queryClient.invalidateQueries({ queryKey: ["admin", "subscriptions", kind] });
-    } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t.common.saveFailed);
-    } finally {
-      setMarkingPaidId(null);
-    }
-  };
-
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -131,7 +113,6 @@ function SubscriptionSection({
             [ALL]: t.admin.allStatuses,
             active: t.admin.statusActive,
             expired: t.admin.statusExpired,
-            pending: t.admin.requestStatusPending,
             cancelled: t.admin.subscriptionCancelled,
           }}
         />
@@ -145,6 +126,7 @@ function SubscriptionSection({
         <ul className="space-y-2.5">
           {rows.map((row) => {
             const expired = row.status === "expired";
+            const { payment } = row;
             return (
               <li
                 key={row.id}
@@ -180,66 +162,69 @@ function SubscriptionSection({
                   {dateFormat.format(new Date(row.endDate))}
                 </span>
 
-                <Price
-                  amount={row.amountPaid}
-                  currency={row.currency}
-                  lang={lang}
-                  className="shrink-0 text-xs font-semibold"
-                />
-
                 <Badge
                   className={cn(
                     "shrink-0",
                     expired
                       ? "bg-destructive/10 text-destructive"
-                      : row.status === "pending"
-                        ? "bg-muted text-muted-foreground"
-                        : "bg-success/10 text-success",
+                      : row.status === "active"
+                        ? "bg-success/10 text-success"
+                        : "bg-muted text-muted-foreground",
                   )}
                 >
                   {expired
                     ? t.admin.statusExpired
-                    : row.status === "pending"
-                      ? t.admin.requestStatusPending
-                      : row.status === "cancelled"
-                        ? t.admin.subscriptionCancelled
-                        : fmt(t.agent.daysLeft, { days: row.daysRemaining })}
+                    : row.status === "cancelled"
+                      ? t.admin.subscriptionCancelled
+                      : fmt(t.agent.daysLeft, { days: row.daysRemaining })}
                 </Badge>
 
-                {kind === "agent" ? (
-                  row.agentPaymentStatus && (
-                    <Badge
-                      className={cn(
-                        "shrink-0",
-                        row.agentPaymentStatus === "paid"
-                          ? "bg-success/10 text-success"
-                          : row.agentPaymentStatus === "overdue"
-                            ? "bg-destructive/10 text-destructive"
-                            : "bg-zest-soft/40 text-zest-soft-foreground",
-                      )}
-                    >
-                      {row.agentPaymentStatus === "paid"
-                        ? t.admin.paymentPaid
-                        : row.agentPaymentStatus === "overdue"
-                          ? t.admin.paymentOverdue
-                          : t.admin.paymentPending}
-                    </Badge>
-                  )
-                ) : row.paymentStatus === "paid" ? (
-                  <Badge className="shrink-0 bg-success/10 text-success">
-                    <CheckCircle2 className="me-1 size-3.5" />
+                {/* what the customer paid — read from `payment`, the one
+                    source of truth; a free plan is paid with an amount of 0 */}
+                {payment.status === "paid" ? (
+                  <Badge className="shrink-0 gap-1 bg-success/10 text-success">
+                    <CheckCircle2 className="size-3.5" />
                     {t.admin.paymentPaid}
+                    {payment.isFree ? (
+                      <span>· {t.admin.freePlan}</span>
+                    ) : (
+                      <Price
+                        amount={payment.amount}
+                        currency={payment.currency}
+                        lang={lang}
+                        className="text-xs font-semibold"
+                      />
+                    )}
                   </Badge>
                 ) : (
-                  <Button
-                    size="sm"
+                  <Badge className="shrink-0 bg-muted text-muted-foreground">
+                    {payment.status === "cancelled"
+                      ? t.admin.subscriptionCancelled
+                      : t.admin.paymentPending}
+                  </Badge>
+                )}
+
+                {/* the agent's own dues to the platform are a separate
+                    ledger from what the customer paid above */}
+                {kind === "agent" && row.agentPaymentStatus && (
+                  <Badge
                     variant="outline"
-                    onClick={() => void markPaid(row)}
-                    loading={markingPaidId === row.id}
+                    className={cn(
+                      "shrink-0",
+                      row.agentPaymentStatus === "paid"
+                        ? "border-success/30 text-success"
+                        : row.agentPaymentStatus === "overdue"
+                          ? "border-destructive/30 text-destructive"
+                          : "border-zest-soft/50 text-zest-soft-foreground",
+                    )}
                   >
-                    <CalendarClock className="size-3.5" />
-                    {t.admin.markAsPaid}
-                  </Button>
+                    {t.admin.agentDues}:{" "}
+                    {row.agentPaymentStatus === "paid"
+                      ? t.admin.paymentPaid
+                      : row.agentPaymentStatus === "overdue"
+                        ? t.admin.paymentOverdue
+                        : t.admin.paymentPending}
+                  </Badge>
                 )}
               </li>
             );

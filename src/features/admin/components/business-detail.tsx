@@ -87,7 +87,12 @@ export function AdminBusinessDetail({
     queryKey: subscriptionsQueryKey,
     queryFn: () => getBusinessSubscriptions(business.id),
   });
-  const currentSubscription = subscriptions[0];
+  // the one subscription in force is the only `active` one — an admin's
+  // latest change ends the rest — so fall back to the newest row only when
+  // the business has none running (e.g. everything expired)
+  const currentSubscription =
+    subscriptions.find((subscription) => subscription.status === "active") ??
+    subscriptions[0];
 
   const days = daysUntil(business.planExpiresAt);
   const expired = days < 0;
@@ -129,7 +134,11 @@ export function AdminBusinessDetail({
     try {
       const result = await renewSubscription(currentSubscription.id);
       toast.success(result?.message ?? t.admin.renewDone);
-      await queryClient.invalidateQueries({ queryKey: subscriptionsQueryKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: subscriptionsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: ["admin", "subscriptions"] }),
+      ]);
+      router.refresh();
       setConfirmingRenew(false);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t.common.saveFailed);
@@ -158,7 +167,14 @@ export function AdminBusinessDetail({
       toast.success(
         (result as { message?: string })?.message ?? t.admin.planChanged,
       );
-      await queryClient.invalidateQueries({ queryKey: subscriptionsQueryKey });
+      // the accepted change ends the business's other subscriptions, so
+      // every subscription list (this business's and the admin-wide ones)
+      // and the business record itself are stale now
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: subscriptionsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: ["admin", "subscriptions"] }),
+      ]);
+      router.refresh();
       setChangingPlan(false);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t.common.saveFailed);
@@ -473,7 +489,7 @@ export function AdminBusinessDetail({
         subjectName={business.name[lang]}
         dialogTitle={fmt(t.admin.upgradePlanDialogTitle, { name: business.name[lang] })}
         confirmTitle={t.admin.confirmUpgradePlanTitle}
-        confirmBody={t.admin.confirmUpgradePlanBody}
+        confirmBody={`${t.admin.confirmUpgradePlanBody} ${t.admin.changePlanSupersedes}`}
         initialPlanId={currentSubscription?.planId}
         loading={savingPlanChange}
         onConfirm={(input) => void confirmChangePlan(input)}
