@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_CURRENCY } from "@/lib/currency";
 import { useState } from "react";
 
 import { useRouter } from "next/navigation";
@@ -215,21 +216,21 @@ export function AdminAgentLedger({ agentId }: { agentId: string }) {
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label={t.admin.credit}
-          value={<Price amount={credit} currency={t.common.currency} lang={lang} />}
+          value={<Price amount={credit} currency={DEFAULT_CURRENCY} lang={lang} />}
           numeric={false}
           icon={ArrowUpCircle}
           accent="success"
         />
         <StatCard
           label={t.admin.debit}
-          value={<Price amount={debit} currency={t.common.currency} lang={lang} />}
+          value={<Price amount={debit} currency={DEFAULT_CURRENCY} lang={lang} />}
           numeric={false}
           icon={ArrowDownCircle}
           accent="zest"
         />
         <StatCard
           label={t.admin.balance}
-          value={<Price amount={balance} currency={t.common.currency} lang={lang} />}
+          value={<Price amount={balance} currency={DEFAULT_CURRENCY} lang={lang} />}
           numeric={false}
           icon={Wallet}
           accent="berry"
@@ -287,7 +288,7 @@ export function AdminAgentLedger({ agentId }: { agentId: string }) {
                 )}
               >
                 {tx.amount >= 0 ? "+" : "−"}
-                <Price amount={Math.abs(tx.amount)} currency={t.common.currency} lang={lang} />
+                <Price amount={Math.abs(tx.amount)} currency={DEFAULT_CURRENCY} lang={lang} />
               </p>
             </div>
           ))}
@@ -310,7 +311,7 @@ export function AdminAgentLedger({ agentId }: { agentId: string }) {
               />
               <Price
                 amount={tx.amount}
-                currency={t.common.currency}
+                currency={DEFAULT_CURRENCY}
                 lang={lang}
                 className="text-sm font-bold"
               />

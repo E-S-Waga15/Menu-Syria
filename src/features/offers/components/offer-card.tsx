@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveCurrency } from "@/lib/currency";
 import { FadeImage } from "@/components/shared/fade-image";
 import Link from "next/link";
 import { useState } from "react";
@@ -139,7 +140,7 @@ export function OfferCard({
         <p className="shrink-0 text-end">
           <Price
             amount={offer.price}
-            currency={t.common.currency}
+            currency={resolveCurrency(offer.currency)}
             lang={lang}
             className="block font-heading text-lg font-bold text-zest"
           />
@@ -150,7 +151,7 @@ export function OfferCard({
                pixels — neither can be placed exactly. Drawn, it sits 2px below
                the middle of the figure at a hairline 1.5px. */
             <span className="relative inline-block text-[13px] font-semibold text-white">
-              <Price amount={offer.originalPrice} currency={t.common.currency} lang={lang} />
+              <Price amount={offer.originalPrice} currency={resolveCurrency(offer.currency)} lang={lang} />
               <span
                 aria-hidden
                 className="absolute inset-x-0 top-1/2 mt-[2px] h-[1.5px] bg-zest"

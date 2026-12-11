@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveCurrency } from "@/lib/currency";
 import { useEffect } from "react";
 
 import { useQuery } from "@tanstack/react-query";
@@ -102,7 +103,7 @@ export function OrderPrintView({ id }: { id: string }) {
             </span>
             <Price
               amount={line.price * line.quantity}
-              currency={t.common.currency}
+              currency={resolveCurrency(order.currency)}
               lang={lang}
               className="shrink-0"
             />
@@ -114,12 +115,12 @@ export function OrderPrintView({ id }: { id: string }) {
         {!!order.deliveryFee && (
           <div className="flex justify-between">
             <span>{t.dashboard.deliveryFeeLabel}</span>
-            <Price amount={order.deliveryFee} currency={t.common.currency} lang={lang} />
+            <Price amount={order.deliveryFee} currency={resolveCurrency(order.currency)} lang={lang} />
           </div>
         )}
         <div className="flex justify-between font-bold">
           <span>{t.dashboard.totalAmount}</span>
-          <Price amount={order.total} currency={t.common.currency} lang={lang} className="font-bold" />
+          <Price amount={order.total} currency={resolveCurrency(order.currency)} lang={lang} className="font-bold" />
         </div>
 
         <div className="my-2 border-t border-dashed border-black" />

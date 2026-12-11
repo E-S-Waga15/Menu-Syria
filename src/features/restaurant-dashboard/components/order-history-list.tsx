@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveCurrency } from "@/lib/currency";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, CircleCheck, Printer, RotateCcw } from "lucide-react";
 
@@ -163,7 +164,7 @@ export function OrderHistoryList() {
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <Price
                     amount={order.total}
-                    currency={t.common.currency}
+                    currency={resolveCurrency(order.currency)}
                     lang={lang}
                     className="text-sm font-semibold"
                   />

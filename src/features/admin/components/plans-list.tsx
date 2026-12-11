@@ -280,6 +280,7 @@ export function AdminPlansList({ plans }: { plans: Plan[] }) {
                       price: formatPrice(
                         plan.yearlyPricePerMonth,
                         plan.currency,
+                        lang,
                       ),
                     })}
                   </p>
@@ -293,7 +294,7 @@ export function AdminPlansList({ plans }: { plans: Plan[] }) {
                 <span className="flex items-baseline gap-1.5">
                   <Price
                     amount={agentPrice}
-                    currency={t.common.currency}
+                    currency={plan.currency}
                     lang={lang}
                     className="text-sm font-bold"
                   />

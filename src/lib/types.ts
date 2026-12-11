@@ -414,6 +414,7 @@ export interface Offer {
   includes: LocalizedText[];
   /** what the same items cost bought separately, shown struck through */
   originalPrice: number;
+  currency?: CurrencyCode;
   /** what the customer pays for the bundle */
   price: number;
   /** ISO date the offer opens */
@@ -495,6 +496,8 @@ export interface Order {
   lines: OrderLine[];
   notes?: string;
   total: number;
+  /** currency the backend billed this order in; absent on older rows */
+  currency?: CurrencyCode;
   status: OrderStatus;
   createdAt: string;
   /** how the order is meant to reach the customer — absent on an older
@@ -716,6 +719,8 @@ export interface BestSellingItem {
   cartAddCount: number;
   quantitySold: number;
   revenue: number;
+  /** currency `revenue` is denominated in, when the backend sends it */
+  currency?: CurrencyCode;
 }
 
 export interface CategoryViewStat {

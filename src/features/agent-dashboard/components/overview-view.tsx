@@ -1,5 +1,7 @@
 "use client";
 
+import { Price } from "@/components/shared/price";
+import { DEFAULT_CURRENCY } from "@/lib/currency";
 import { useQuery } from "@tanstack/react-query";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import {
@@ -33,7 +35,6 @@ import {
 } from "@/features/agent-dashboard/services";
 import { daysUntil } from "@/features/notifications/services";
 import { fmt, useI18n } from "@/i18n/client";
-import type { Locale } from "@/i18n/config";
 import { queryKeys } from "@/lib/api/query-keys";
 import { toast } from "@/lib/toast";
 import type { Business, LocalizedText } from "@/lib/types";
@@ -97,42 +98,6 @@ const tooltipStyle = {
   fontWeight: 600,
 };
 
-/**
- * This page's dues cards kept showing "دولار 105" instead of "105 دولار"
- * even with dir="ltr" on the text and a Unicode LTR isolate wrapped around
- * it — neither stopped the browser reordering it here specifically. Laid
- * out as two separate flex items in an explicitly LTR flex row instead:
- * DOM/box order, not text bidi, decides what's on which side, so there's
- * no run of Unicode bidi logic left to go wrong. Declared at module scope
- * (not inside the component) so it isn't recreated every render.
- */
-function MoneyValue({
-  amount,
-  currency,
-  lang,
-  currencyLabel,
-}: {
-  amount: number;
-  currency: string;
-  lang: Locale;
-  /** the SYP label (t.common.currency) — USD always renders as "دولار"/"$" */
-  currencyLabel: string;
-}) {
-  return (
-    <span className="inline-flex items-baseline gap-1" style={{ direction: "ltr" }}>
-      {/* source order deliberately flipped: on this page, "amount then
-          currency" in the markup has consistently rendered visually as
-          "currency then amount" across three different fix attempts —
-          putting the currency first in the markup is what actually shows
-          "105 دولار" on screen */}
-      <span>
-        {currency === "USD" ? (lang === "ar" ? "دولار" : "$") : currencyLabel}
-      </span>
-      <span>{amount.toLocaleString("en-US")}</span>
-    </span>
-  );
-}
-
 export function AgentOverviewView() {
   const { t, lang } = useI18n();
   const base = `/${lang}/agent`;
@@ -179,22 +144,12 @@ export function AgentOverviewView() {
         {owedEntries.map(([currency, amount], i) => (
           <span key={currency} className="inline-flex items-baseline gap-1.5">
             {i > 0 && <span>+</span>}
-            <MoneyValue
-              amount={amount}
-              currency={currency}
-              lang={lang}
-              currencyLabel={t.common.currency}
-            />
+            <Price amount={amount} currency={currency} lang={lang} />
           </span>
         ))}
       </span>
     ) : (
-      <MoneyValue
-        amount={0}
-        currency={t.common.currency}
-        lang={lang}
-        currencyLabel={t.common.currency}
-      />
+      <Price amount={0} currency={DEFAULT_CURRENCY} lang={lang} />
     );
 
   const quickAccess: QuickAccessItem[] = [
@@ -503,11 +458,10 @@ export function AgentOverviewView() {
                     <span className="inline-flex items-baseline gap-1">
                       {t.agent.businessPaidLabel}:{" "}
                       <span className="font-bold">
-                        <MoneyValue
+                        <Price
                           amount={sub.businessAmountPaid}
                           currency={sub.currency}
                           lang={lang}
-                          currencyLabel={t.common.currency}
                         />
                       </span>
                     </span>
@@ -515,11 +469,10 @@ export function AgentOverviewView() {
                   <span className="inline-flex items-baseline gap-1">
                     {t.agent.youOweLabel}:{" "}
                     <span className="font-bold text-primary">
-                      <MoneyValue
+                      <Price
                         amount={sub.amountOwed}
                         currency={sub.currency}
                         lang={lang}
-                        currencyLabel={t.common.currency}
                       />
                     </span>
                   </span>

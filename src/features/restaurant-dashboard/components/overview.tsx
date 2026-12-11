@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveCurrency } from "@/lib/currency";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -238,7 +239,7 @@ export function DashboardOverview() {
             </p>
             <Price
               amount={analytics.bestSeller.price}
-              currency={t.common.currency}
+              currency={resolveCurrency(analytics.bestSeller.currency)}
               lang={lang}
               className="mt-3 text-lg font-bold text-primary"
             />

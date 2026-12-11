@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveCurrency } from "@/lib/currency";
 import { useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
@@ -255,7 +256,7 @@ export function OrdersKanban() {
                           </span>
                           <Price
                             amount={line.price * line.quantity}
-                            currency={t.common.currency}
+                            currency={resolveCurrency(order.currency)}
                             lang={lang}
                             className="shrink-0 text-muted-foreground"
                           />
@@ -283,14 +284,14 @@ export function OrdersKanban() {
                   {order.fulfillmentMode === "delivery" && !!order.deliveryFee && (
                     <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
                       <span>{t.dashboard.deliveryFeeLabel}</span>
-                      <Price amount={order.deliveryFee} currency={t.common.currency} lang={lang} />
+                      <Price amount={order.deliveryFee} currency={resolveCurrency(order.currency)} lang={lang} />
                     </div>
                   )}
 
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-border pt-3">
                     <Price
                       amount={order.total}
-                      currency={t.common.currency}
+                      currency={resolveCurrency(order.currency)}
                       lang={lang}
                       className="font-bold text-primary"
                     />

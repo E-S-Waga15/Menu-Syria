@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveCurrency } from "@/lib/currency";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
@@ -183,14 +184,14 @@ export function OfferModal({
             <p className="flex items-baseline gap-2.5">
               <Price
                 amount={offer.price}
-                currency={t.common.currency}
+                currency={resolveCurrency(offer.currency)}
                 lang={lang}
                 className="font-heading text-2xl font-bold text-[var(--menu-primary)]"
               />
               {offer.originalPrice > offer.price && (
                 <Price
                   amount={offer.originalPrice}
-                  currency={t.common.currency}
+                  currency={resolveCurrency(offer.currency)}
                   lang={lang}
                   className="text-sm font-semibold text-muted-foreground line-through"
                 />
@@ -240,7 +241,7 @@ export function OfferModal({
             className="h-12 w-full bg-[var(--menu-primary)] text-base font-bold text-white hover:opacity-90"
           >
             {t.offers.orderOffer}
-            <Price amount={offer.price} currency={t.common.currency} lang={lang} className="ms-auto" />
+            <Price amount={offer.price} currency={resolveCurrency(offer.currency)} lang={lang} className="ms-auto" />
           </Button>
         </div>
       </DialogContent>

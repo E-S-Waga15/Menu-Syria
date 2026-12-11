@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveCurrency } from "@/lib/currency";
 import { useState } from "react";
 
 import { Minus, Plus, Trash2 } from "lucide-react";
@@ -94,7 +95,7 @@ export function EditOrderDialog({
                   <p className="truncate text-sm font-semibold">{line.name[lang]}</p>
                   <Price
                     amount={line.price}
-                    currency={t.common.currency}
+                    currency={resolveCurrency(order.currency)}
                     lang={lang}
                     className="text-xs text-muted-foreground"
                   />
@@ -137,7 +138,7 @@ export function EditOrderDialog({
             <span className="font-bold">{t.dashboard.orderTotal}</span>
             <Price
               amount={total}
-              currency={t.common.currency}
+              currency={resolveCurrency(order.currency)}
               lang={lang}
               className="font-bold text-primary"
             />

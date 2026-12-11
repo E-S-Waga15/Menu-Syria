@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveCurrency } from "@/lib/currency";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -207,7 +208,7 @@ export function AnalyticsView() {
                 <div className="shrink-0 text-end">
                   <Price
                     amount={item.revenue}
-                    currency={t.common.currency}
+                    currency={resolveCurrency(item.currency)}
                     lang={lang}
                     className="text-sm font-bold text-primary"
                   />

@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_CURRENCY } from "@/lib/currency";
 import { SafeImage } from "@/components/shared/safe-image";
 import Link from "next/link";
 
@@ -47,6 +48,12 @@ export function AdminControlCenter({
   businesses: { business: Business; kind: "restaurant" | "store" }[];
 }) {
   const { t, lang } = useI18n();
+  // revenue is never summed across currencies — the backend answers one
+  // figure per currency; an older backend only sends the single SYP total.
+  const revenueEntries = Object.entries(
+    stats.monthlyRevenueByCurrency ?? { [DEFAULT_CURRENCY]: stats.monthlyRevenue },
+  ).filter(([, amount]) => amount > 0);
+  if (revenueEntries.length === 0) revenueEntries.push([DEFAULT_CURRENCY, 0]);
   const Arrow = lang === "ar" ? ArrowLeft : ArrowRight;
   const base = `/${lang}/admin`;
 
@@ -118,11 +125,19 @@ export function AdminControlCenter({
         />
         <StatCard
           label={t.admin.monthlyRevenue}
-          value={<Price amount={stats.monthlyRevenue} currency={t.common.currency} lang={lang} />}
+          value={
+            <span className="inline-flex flex-wrap items-baseline gap-x-2">
+              {revenueEntries.map(([currency, amount], i) => (
+                <span key={currency} className="inline-flex items-baseline gap-2">
+                  {i > 0 && <span aria-hidden>+</span>}
+                  <Price amount={amount} currency={currency} lang={lang} />
+                </span>
+              ))}
+            </span>
+          }
           numeric={false}
           icon={TrendingUp}
           accent="berry"
-          badges={[{ icon: TrendingUp, text: "+21%", tone: "success" }]}
         />
         <StatCard
           label={t.admin.activeSubscriptions}

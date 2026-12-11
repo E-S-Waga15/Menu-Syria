@@ -1,3 +1,4 @@
+import { resolveCurrency } from "@/lib/currency";
 import { apiFetch, apiGetOrUndefined, ApiError, IS_MOCK, mockDelay } from "@/lib/api/client";
 import { applyRecoveredBusinessFields } from "@/lib/business-text";
 import {
@@ -179,6 +180,7 @@ function normalizeOrder(raw: Raw): WithMessage<Order> {
     lines: lineRows.map(normalizeOrderLine),
     notes: typeof raw.notes === "string" && raw.notes ? raw.notes : undefined,
     total: toNumber(raw.totalAmount ?? raw.total),
+    currency: resolveCurrency(raw.currency),
     status: (raw.status as OrderStatus) ?? "pending",
     createdAt: String(raw.createdAt ?? ""),
     fulfillmentMode: (raw.fulfillmentMode as FulfillmentMode | null) ?? undefined,

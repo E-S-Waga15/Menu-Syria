@@ -265,7 +265,11 @@ function authHeaders({ accessToken }: AdminAuth): HeadersInit {
 export interface AdminStats {
   totalRestaurants: number;
   totalAgents: number;
+  /** SYP only — kept for older consumers; see `monthlyRevenueByCurrency` */
   monthlyRevenue: number;
+  /** one figure per currency code, e.g. `{ SYP: 128500000, USD: 3.94 }` —
+   * never summed across currencies */
+  monthlyRevenueByCurrency?: Record<string, number>;
   activeSubscriptions: number;
 }
 
@@ -277,6 +281,7 @@ export async function getAdminStats(
       totalRestaurants: 642,
       totalAgents: 41,
       monthlyRevenue: 128500000,
+      monthlyRevenueByCurrency: { SYP: 128500000 },
       activeSubscriptions: 587,
     });
   return apiFetch("/admin/stats", { headers: authHeaders(auth) });

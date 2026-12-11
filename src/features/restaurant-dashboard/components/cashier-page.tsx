@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveCurrency } from "@/lib/currency";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -336,7 +337,7 @@ export function CashierPage() {
                         title={t.dashboard.posEditPrice}
                       >
                         <Pencil className="size-3" />
-                        <Price amount={priceFor(line) * line.quantity} currency={t.common.currency} lang={lang} />
+                        <Price amount={priceFor(line) * line.quantity} currency={resolveCurrency(line.item.currency)} lang={lang} />
                       </button>
                     )}
                   </div>
@@ -425,7 +426,7 @@ export function CashierPage() {
 
             <div className="flex items-center justify-between border-t border-dashed border-border pt-3">
               <span className="font-bold">{t.dashboard.orderTotal}</span>
-              <Price amount={total} currency={t.common.currency} lang={lang} className="font-bold text-primary text-lg" />
+              <Price amount={total} currency={resolveCurrency(lines[0]?.item.currency)} lang={lang} className="font-bold text-primary text-lg" />
             </div>
             <Button className="w-full" loading={submitting} onClick={() => void submit()}>
               {fmt(t.dashboard.posCompleteOrder, { count: itemCount })}

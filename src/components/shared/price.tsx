@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  * correctly for one language's currency label and wrong for the other's.
  *
  * Arabic: amount first (read first, right-aligned in RTL), currency to its
- * left — "١٠ ل.س" reads amount-then-currency. English: the reverse, "SYP
+ * left — "10 ل.س" reads amount-then-currency, exactly as on the public menu. English: the reverse, "SYP
  * 10" / "$10" — currency leads, matching normal English currency notation.
  */
 export function Price({
@@ -32,7 +32,13 @@ export function Price({
   const number = (amount ?? 0).toLocaleString("en-US");
 
   return (
-    <span className={cn("inline-flex items-baseline gap-1", className)}>
+    <span
+      // direction is pinned to the language, not inherited: a price rendered
+      // inside any `dir="ltr"` wrapper (phone/number cells, print views, a
+      // mixed-direction row) used to flip to "ل.س 900" instead of "900 ل.س".
+      dir={lang === "ar" ? "rtl" : "ltr"}
+      className={cn("inline-flex items-baseline gap-1", className)}
+    >
       {lang === "ar" ? (
         <>
           <span dir="ltr">{number}</span>
